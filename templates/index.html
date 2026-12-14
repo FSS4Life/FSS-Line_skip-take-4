@@ -1,1 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SKIP-LINE BY FSS | Bespoke Queue Concierge</title>
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <script src="https://unpkg.com"></script>
+    <script src="https://stripe.com"></script>
+    <style>
+        :root {
+            --camel: #D4A359;
+            --camel-light: #FEF6E7;
+            --royal-blue: #1D4ED8;
+            --royal-blue-dark: #1E3A8A;
+            --crimson: #E11D48;
+            --crimson-dark: #BE123C;
+            --emerald: #059669;
+            --obsidian: #0F172A;
+            --surface: #FFFFFF;
+            --muted: #475569;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #FEF6E7 0%, #EFF6FF 50%, #FFF1F2 100%);
+            color: var(--obsidian);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .heritage-stripe {
+            height: 9px;
+            width: 100%;
+            background: repeating-linear-gradient(
+                90deg,
+                #D4A359 0px, #D4A359 32px,
+                #1D4ED8 32px, #1D4ED8 42px,
+                #FFFFFF 42px, #FFFFFF 48px,
+                #E11D48 48px, #E11D48 56px,
+                #FFFFFF 56px, #FFFFFF 62px,
+                #0F172A 62px, #0F172A 70px
+            );
+        }
+        .navbar {
+            background: linear-gradient(120deg, #0F172A 0%, #1E3A8A 60%, #9F1239 100%);
+            padding: 28px 32px;
+            text-align: center;
+            color: #FFFFFF;
+            box-shadow: 0 6px 20px rgba(29, 78, 216, 0.2);
+        }
+        .brand {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: 30px;
+            font-weight: 700;
+            letter-spacing: 3.5px;
+            color: #FFFFFF;
+            text-transform: uppercase;
+            margin: 0;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.25);
+        }
+        .brand-sub {
+            display: inline-block;
+            background: var(--camel);
+            color: var(--obsidian);
+            font-size: 11px;
+            letter-spacing: 2.2px;
+            text-transform: uppercase;
+            font-weight: 800;
+            padding: 4px 14px;
+            border-radius: 20px;
+            margin-top: 8px;
+        }
+        .container {
+            max-width: 820px;
+            width: 100%;
+            margin: 34px auto;
+            padding: 0 20px;
+            flex: 1;
+        }
+        .tabs {
+            display: flex;
+            background: var(--surface);
+            padding: 6px;
+            border-radius: 14px;
+            margin-bottom: 28px;
+            box-shadow: 0 8px 25px rgba(15, 23, 42, 0.08);
+            border: 2px solid var(--royal-blue);
+        }
+        .tab-btn {
+            flex: 1;
+            text-align: center;
+            padding: 13px 16px;
+            background: transparent;
+            color: var(--royal-blue);
+            border: none;
+            font-weight: 800;
+            font-size: 12px;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+        .tab-btn.active {
+            background: linear-gradient(90deg, var(--royal-blue) 0%, var(--crimson) 100%);
+            color: #FFFFFF;
+            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+        }
+        .card {
+            background: var(--surface);
+            padding: 30px;
+            margin-bottom: 24px;
+            border-radius: 16px;
+            border: 1px solid #E2E8F0;
+            border-top: 5px solid var(--royal-blue);
+            box-shadow: 0 12px 32px rgba(29, 78, 216, 0.07);
+        }
+        .card h3 {
+            font-family: 'Playfair Display', Georgia, serif;
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--royal-blue-dark);
+            border-bottom: 2px solid var(--camel-light);
+            padding-bottom: 12px;
+        }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+        @media (max-width: 640px) {
+            .grid-2, .grid-3 { grid-template-columns: 1fr; }
+            .card { padding: 22px; }
+        }
+        label {
+            display: block;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.1px;
+            text-transform: uppercase;
+            color: var(--royal-blue-dark);
+            margin-bottom: 7px;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            border: 2px solid #E2E8F0;
+            background: #F8FAFC;
+            color: var(--obsidian);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 500;
+            border-radius: 10px;
+            transition: all 0.2s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--royal-blue);
+            background: #FFFFFF;
+            box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.12);
+        }
+        /* AI Concierge Chat Box */
+        .ai-box {
+            background: linear-gradient(135deg, #EFF6FF 0%, #FEF6E7 100%);
+            border: 2px solid var(--royal-blue);
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 24px;
+        }
+        .ai-reply {
+            background: #FFFFFF;
+            border-left: 4px solid var(--crimson);
+            padding: 12px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-top: 12px;
+            color: var(--obsidian);
+            display: none;
+        }
+        .ai-row { display: flex; gap: 10px; }
+        .ai-row input { margin-bottom: 0; }
+        /* Payment Pills */
+        .pay-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        @media (max-width: 600px) { .pay-grid { grid-template-columns: repeat(2, 1fr); } }
+        .pay-option input[type="radio"] { display: none; }
+        .pay-option label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 8px;
+            border: 2px solid #CBD5E1;
+            background: #F8FAFC;
+            color: var(--obsidian);
+            cursor: pointer;
+            margin-bottom: 0;
+            font-size: 12px;
+            font-weight: 800;
+            border-radius: 10px;
+            transition: all 0.2s;
+        }
+        .pay-option input[type="radio"]:checked + label {
+            background: linear-gradient(135deg, var(--royal-blue) 0%, var(--crimson) 100%);
+            color: #FFFFFF;
+            border-color: transparent;
+        }
+        .ledger-box {
+            background: linear-gradient(135deg, #FEF6E7 0%, #EFF6FF 100%);
+            border: 2px solid var(--camel);
+            border-left: 6px solid var(--crimson);
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-bottom: 22px;
+            font-size: 14px;
+        }
+        .ledger-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+        .ledger-row.total {
+            border-top: 2px dashed var(--camel);
+            padding-top: 10px;
+            margin-top: 10px;
+            margin-bottom: 0;
+            font-weight: 800;
+            font-size: 16px;
+            color: var(--royal-blue);
+        }
+        #picker-map {
+            height: 270px;
+            width: 100%;
+            border: 2px solid var(--royal-blue);
+            border-radius: 12px;
+            margin-bottom: 8px;
+            z-index: 1;
+        }
+        .map-hint { font-size: 12px; color: var(--muted); margin-bottom: 20px; display: block; }
+        #stripe-payment-element {
+            margin: 18px 0;
+            padding: 16px;
+            background: #F8FAFC;
+            border: 2px solid var(--royal-blue);
+            border-radius: 12px;
+            display: none;
+        }
+        .action-btn {
+            width: 100%;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 12px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+        .btn-blue {
+            background: linear-gradient(90deg, var(--royal-blue) 0%, var(--crimson) 100%);
+            color: #FFFFFF;
+            box-shadow: 0 6px 18px rgba(29, 78, 216, 0.25);
+        }
+        .btn-emerald {
+            background: linear-gradient(90deg, #065F46 0%, var(--emerald) 100%);
+            color: #FFFFFF;
+        }
+        .status-msg {
+            margin-top: 14px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            display: none;
+        }
+        .status-msg.ok { background: #D1FAE5; color: #065F46; border-left: 4px solid var(--emerald); }
+        .status-msg.err { background: #FFE4E6; color: #BE123C; border-left: 4px solid var(--crimson); }
+        .hidden { display: none; }
+        footer {
+            background: linear-gradient(90deg, #0F172A 0%, #1E3A8A 50%, #9F1239 100%);
+            color: #FFFFFF;
+            text-align: center;
+            padding: 26px 20px;
+            margin-top: 40px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            border-top: 4px solid var(--camel);
+        }
+        footer span { color: #FDE68A; }
+    </style>
+</head>
+<body>
 
+<div class="heritage-stripe"></div>
+<div class="navbar">
+    <h1 class="brand">Skip-Line By FSS</h1>
+    <div class="brand-sub">Bespoke On-Demand Queue Concierge</div>
+</div>
+
+<div class="container">
+    <div class="tabs">
+        <button type="button" id="tab-client" class="tab-btn active" onclick="switchTab('client')">Client Reservation Portal</button>
+        <button type="button" id="tab-sitter" class="tab-btn" onclick="switchTab('sitter')">Sitter Payout &amp; Onboarding</button>
+    </div>
+
+    <!-- CLIENT PORTAL -->
+    <div id="panel-client">
+        <!-- LIVE FSS AI CONCIERGE -->
+        <div class="ai-box">
+            <label style="color: var(--crimson);">FSS Live AI Concierge &bull; Instant Wait &amp; Rate Advisor</label>
+            <div class="ai-row">
+                <input type="text" id="ai-input" placeholder="Ask e.g., What rate should I offer for a 2-hour Saturday brunch line?">
+                <button type="button" class="action-btn btn-blue" style="width: auto; white-space: nowrap; padding: 12px 18px;" onclick="askFSS()">Ask FSS</button>
+            </div>
+            <div id="ai-reply" class="ai-reply"></div>
+        </div>
+
+        <div class="card">
+            <h3>Reserve a Private Queue Representative</h3>
+            <form id="booking-form" onsubmit="handleBooking(event)">
+                <div class="grid-2">
+                    <div>
+                        <label>Client Full Name</label>
+                        <input type="text" id="client-name" placeholder="e.g., Jordan Vance" required>
+                    </div>
+                    <div>
+                        <label>Mobile Number</label>
+                        <input type="tel" id="client-phone" placeholder="e.g., (313) 555-0192" required>
+                    </div>
+                </div>
+
+                <label>Attire &amp; Appearance (For Discreet Handoff)</label>
+                <input type="text" id="appearance" placeholder="e.g., Camel trench coat, royal blue sneakers, leather tote" required>
+
+                <div class="grid-2">
+                    <div>
+                        <label>Establishment or Venue</label>
+                        <input type="text" id="venue-name" placeholder="e.g., Downtown Detroit Lounge" required>
+                    </div>
+                    <div>
+                        <label>Exact Entrance / Queue Point</label>
+                        <input type="text" id="location-details" placeholder="e.g., Main valet entrance, north queue" required>
+                    </div>
+                </div>
+
+                <div class="grid-3">
+                    <div>
+                        <label>Hourly Rate ($/hr)</label>
+                        <input type="number" id="rate-input" step="1" min="20" value="40" oninput="calcTotal()" required>
+                    </div>
+                    <div>
+                        <label>Duration (Hrs)</label>
+                        <input type="number" id="hours-input" step="0.5" min="0.5" value="1.5" oninput="calcTotal()" required>
+                    </div>
+                    <div>
+                        <label>Concierge Tip ($)</label>
+                        <input type="number" id="tip-input" step="1" min="0" value="10" oninput="calcTotal()" required>
+                    </div>
+                </div>
+
+                <div class="ledger-box">
+                    <div class="ledger-row">
+                        <span>Queue Service Subtotal:</span>
+                        <span id="subtotal-display">$60.00</span>
+                    </div>
+                    <div class="ledger-row">
+                        <span>Concierge Tip (100% to Sitter):</span>
+                        <span id="tip-display">$10.00</span>
+                    </div>
+                    <div class="ledger-row">
+                        <span>FSS Platform Fee (20% of Service):</span>
+                        <span id="fee-display" style="color: var(--crimson);">$12.00</span>
+                    </div>
+                    <div class="ledger-row total">
+                        <span>Total Authorization:</span>
+                        <span id="total-display">$70.00</span>
+                    </div>
+                </div>
+
+                <label>Preferred Digital Wallet / Payment</label>
+                <div class="pay-grid">
+                    <div class="pay-option">
+                        <input type="radio" id="pay-apple" name="payment_method" value="Apple Pay" checked>
+                        <label for="pay-apple">Apple Pay</label>
+                    </div>
+                    <div class="pay-option">
+                        <input type="radio" id="pay-google" name="payment_method" value="Google Pay">
+                        <label for="pay-google">Google Pay</label>
+                    </div>
+                    <div class="pay-option">
+                        <input type="radio" id="pay-cashapp" name="payment_method" value="Cash App">
+                        <label for="pay-cashapp">Cash App</label>
+                    </div>
+                    <div class="pay-option">
+                        <input type="radio" id="pay-venmo" name="payment_method" value="Venmo">
+                        <label for="pay-venmo">Venmo</label>
+                    </div>
+                </div>
+
+                <label>Pin Exact Queue Coordinates on Map</label>
+                <div id="picker-map"></div>
+                <span class="map-hint" id="coords-label">Selected Coordinates: 42.331400, -83.045800 (Click or drag pin to adjust)</span>
+                <input type="hidden" id="lat-input" value="42.3314">
+                <input type="hidden" id="lng-input" value="-83.0458">
+
+                <!-- Stripe Express Payment Element Container -->
+                <div id="stripe-payment-element"></div>
+
+                <button type="submit" id="submit-btn" class="action-btn btn-blue">Proceed to Express Checkout</button>
+                <div id="booking-status" class="status-msg"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SITTER ONBOARDING PORTAL -->
+    <div id="panel-sitter" class="hidden">
+        <div class="card" style="border-top-color: var(--crimson);">
+            <h3>Concierge Partner Onboarding (80% Payout + 100% Tips)</h3>
+            <p style="font-size: 14px; color: var(--muted); margin-bottom: 20px;">
+                Connect your bank account or debit card via <strong>Stripe Express</strong> to receive instant automatic payouts (80% of every hourly booking plus 100% of client tips). <strong>Skip-Line By FSS</strong> retains a 20% platform service commission automatically.
+            </p>
+            <button type="button" class="action-btn btn-emerald" onclick="startOnboarding()">Connect Payout Account with Stripe</button>
+            <div id="onboard-status" class="status-msg"></div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    &copy; 2026 <span>Skip-Line By FSS</span> &bull; All Rights Reserved &bull; Private Queue Concierge
+</footer>
+
+<script>
+    const STRIPE_PUB_KEY = "{{ stripe_pub_key }}";
+    const stripe = (STRIPE_PUB_KEY && !STRIPE_PUB_KEY.includes("replace")) ? Stripe(STRIPE_PUB_KEY) : null;
+    let elements = null;
+    let paymentReady = false;
+
+    function switchTab(tab) {
+        document.getElementById('panel-client').classList.toggle('hidden', tab !== 'client');
+        document.getElementById('panel-sitter').classList.toggle('hidden', tab !== 'sitter');
+        document.getElementById('tab-client').classList.toggle('active', tab === 'client');
+        document.getElementById('tab-sitter').classList.toggle('active', tab === 'sitter');
+    }
+
+    function calcTotal() {
+        const rate = parseFloat(document.getElementById('rate-input').value) || 0;
+        const hrs = parseFloat(document.getElementById('hours-input').value) || 0;
+        const tip = parseFloat(document.getElementById('tip-input').value) || 0;
+        const sub = rate * hrs;
+        const fee = sub * 0.20;
+        const total = sub + tip;
+        document.getElementById('subtotal-display').innerText = '$' + sub.toFixed(2);
+        document.getElementById('tip-display').innerText = '$' + tip.toFixed(2);
+        document.getElementById('fee-display').innerText = '$' + fee.toFixed(2);
+        document.getElementById('total-display').innerText = '$' + total.toFixed(2);
+    }
+
+    async function askFSS() {
+        const input = document.getElementById('ai-input');
+        const replyBox = document.getElementById('ai-reply');
+        const msg = input.value.trim();
+        if (!msg) return;
+
+        replyBox.style.display = 'block';
+        replyBox.innerText = 'Consulting FSS Concierge...';
+
+        try {
+            const res = await fetch('/api/fss-chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: msg })
+            });
+            const data = await res.json();
+            replyBox.innerText = data.reply || 'FSS Concierge is ready to assist.';
+        } catch (err) {
+            replyBox.innerText = 'Unable to reach FSS AI right now. Please proceed with your reservation.';
+        }
+    }
+
+    async function handleBooking(e) {
+        e.preventDefault();
+        const statusBox = document.getElementById('booking-status');
+        const submitBtn = document.getElementById('submit-btn');
+
+        const rate = parseFloat(document.getElementById('rate-input').value) || 40;
+        const hrs = parseFloat(document.getElementById('hours-input').value) || 1;
+        const tip = parseFloat(document.getElementById('tip-input').value) || 0;
+        const effectiveRate = rate + (tip / hrs);
+
+        const coords = document.getElementById('lat-input').value + ', ' + document.getElementById('lng-input').value;
+
+        if (!stripe) {
+            statusBox.className = 'status-msg ok';
+            statusBox.style.display = 'block';
+            statusBox.innerText = 'Reservation Preview Confirmed! Add STRIPE_PUBLISHABLE_KEY & STRIPE_SECRET_KEY in Render Environment to process live Apple Pay, Google Pay, and Cash App charges.';
+            return;
+        }
+
+        if (!paymentReady) {
+            submitBtn.innerText = 'Loading Secure Wallet Checkout...';
+            const res = await fetch('/api/create-payment-intent', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    hours: hrs,
+                    hourlyRate: effectiveRate,
+                    clientName: document.getElementById('client-name').value,
+                    venue: document.getElementById('venue-name').value,
+                    coords: coords
+                })
+            });
+            const data = await res.json();
+            if (data.error) {
+                statusBox.className = 'status-msg err';
+                statusBox.style.display = 'block';
+                statusBox.innerText = 'Payment Setup Notice: ' + data.error;
+                submitBtn.innerText = 'Proceed to Express Checkout';
+                return;
+            }
+            elements = stripe.elements({ clientSecret: data.clientSecret });
+            const paymentElement = elements.create('payment');
+            const container = document.getElementById('stripe-payment-element');
+            container.style.display = 'block';
+            paymentElement.mount('#stripe-payment-element');
+            paymentReady = true;
+            submitBtn.innerText = 'Confirm & Pay Now';
+        } else {
+            submitBtn.innerText = 'Processing Payment...';
+            const { error } = await stripe.confirmPayment({
+                elements,
+                confirmParams: { return_url: window.location.origin + '/?paid=true' }
+            });
+            if (error) {
+                statusBox.className = 'status-msg err';
+                statusBox.style.display = 'block';
+                statusBox.innerText = error.message;
+                submitBtn.innerText = 'Confirm & Pay Now';
+            }
+        }
+    }
+
+    async function startOnboarding() {
+        const statusBox = document.getElementById('onboard-status');
+        statusBox.className = 'status-msg ok';
+        statusBox.style.display = 'block';
+        statusBox.innerText = 'Generating Stripe Express Onboarding Link...';
+
+        const res = await fetch('/api/onboard-sitter', { method: 'POST' });
+        const data = await res.json();
+        if (data.url) {
+            window.location.href = data.url;
+        } else {
+            statusBox.className = 'status-msg err';
+            statusBox.innerText = 'Stripe Connect Notice: ' + (data.error || 'Ensure STRIPE_SECRET_KEY is configured in Render.');
+        }
+    }
+
+    window.addEventListener('load', function() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('paid') === 'true') {
+            const statusBox = document.getElementById('booking-status');
+            statusBox.className = 'status-msg ok';
+            statusBox.style.display = 'block';
+            statusBox.innerText = 'Payment Authorized! Your FSS Queue Representative is being dispatched.';
+        }
+
+        const pickerEl = document.getElementById('picker-map');
+        if (pickerEl && typeof L !== 'undefined') {
+            const defaultLat = 42.3314;
+            const defaultLng = -83.0458;
+            const map = L.map('picker-map').setView([defaultLat, defaultLng], 15);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            const marker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(map);
+
+            function updateCoords(lat, lng) {
+                document.getElementById('lat-input').value = lat.toFixed(6);
+                document.getElementById('lng-input').value = lng.toFixed(6);
+                document.getElementById('coords-label').innerText =
+                    'Selected Coordinates: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
+            }
+
+            marker.on('dragend', function() {
+                const pos = marker.getLatLng();
+                updateCoords(pos.lat, pos.lng);
+            });
+
+            map.on('click', function(e) {
+                marker.setLatLng(e.latlng);
+                updateCoords(e.latlng.lat, e.latlng.lng);
+            });
+
+            setTimeout(() => map.invalidateSize(), 300);
+        }
+    });
+</script>
+
+</body>
+</html>
