@@ -235,7 +235,6 @@
             font-size: 16px;
             color: var(--royal-blue);
         }
-        /* Google Maps Style Real Tile Map Container */
         .gmap-wrapper {
             position: relative;
             width: 100%;
@@ -430,88 +429,74 @@
     </style>
 </head>
 <body>
-    function getMapTile(z, x, y) {
-        const maxTile = Math.pow(2, z);
-        if (y < 0 || y >= maxTile) return null;
-        const wrappedX = ((x % maxTile) + maxTile) % maxTile;
-        const key = `${z}/${wrappedX}/${y}`;
-        if (tileCache[key]) return tileCache[key];
 
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        const sub = ['a', 'b', 'c'][Math.abs(wrappedX + y) % 3];
-        const host = ['tile', 'openstreetmap', 'org'].join('.');
-        img.src = `https://${sub}.${host}/${z}/${wrappedX}/${y}.png`;
-        img.onload = () => renderRealMap();
-        tileCache[key] = img;
-        return img;
-    }
+<div class="heritage-stripe"></div>
+<div class="navbar">
+    <h1 class="brand">Skip-Line By FSS</h1>
+    <div class="brand-sub">Bespoke On-Demand Queue Concierge</div>
+</div>
 
-    function jumpToPlace(name, lat, lng, zoomLevel = 15) {
-        mapState.placeName = name;
-        mapState.centerLat = lat;
-        mapState.centerLng = lng;
-        mapState.pinLat = lat;
-        mapState.pinLng = lng;
-        mapState.zoom = zoomLevel;
-        document.getElementById('lat-input').value = lat.toFixed(5);
-        document.getElementById('lng-input').value = lng.toFixed(5);
-        document.getElementById('gmap-results').style.display = 'none';
-        renderRealMap();
-    }
+<div class="container">
+    <div class="tabs">
+        <button type="button" id="tab-client" class="tab-btn active" onclick="switchTab('client')">Client Reservation Portal</button>
+        <button type="button" id="tab-sitter" class="tab-btn" onclick="switchTab('sitter')">Sitter Payout &amp; Onboarding</button>
+    </div>
 
-    function debouncedSearch() {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(searchGlobalPlaces, 450);
-    }
+    <div id="panel-client">
+        <div class="ai-box">
+            <label style="color: var(--crimson);">FSS Live AI Concierge &bull; Instant Wait &amp; Rate Advisor</label>
+            <div class="ai-row">
+                <input type="text" id="ai-input" placeholder="Ask e.g., What rate should I offer for a 2-hour Saturday line?" onkeydown="if(event.key==='Enter'){event.preventDefault();askFSS();}">
+                <button type="button" id="ask-btn" class="action-btn btn-blue" style="width: auto; white-space: nowrap; padding: 12px 18px;" onclick="askFSS()">Ask FSS</button>
+            </div>
+            <div id="ai-reply" class="ai-reply"></div>
+        </div>
 
-    async function searchGlobalPlaces() {
-        const query = document.getElementById('map-search-input').value.trim();
-        const resultsBox = document.getElementById('gmap-results');
-        if (query.length < 2) {
-            resultsBox.style.display = 'none';
-            return;
-        }
-        try {
-            const geoHost = ['nominatim', 'openstreetmap', 'org'].join('.');
-            const url = `https://${geoHost}/search?format=json&limit=5&q=${encodeURIComponent(query)}`;
-            const res = await fetch(url);
-            const places = await res.json();
-            if (!places || places.length === 0) {
-                resultsBox.innerHTML = '<div class="gmap-result-item">No matching places found — try adding city or state.</div>';
-                resultsBox.style.display = 'block';
-                return;
-            }
-            resultsBox.innerHTML = '';
-            places.forEach(p => {
-                const div = document.createElement('div');
-                div.className = 'gmap-result-item';
-                div.innerText = p.display_name;
-                div.onclick = () => {
-                    const shortName = p.display_name.split(',').slice(0, 2).join(',');
-                    document.getElementById('map-search-input').value = shortName;
-                    jumpToPlace(shortName, parseFloat(p.lat), parseFloat(p.lon), 16);
-                };
-                resultsBox.appendChild(div);
-            });
-            resultsBox.style.display = 'block';
-        } catch (err) {
-            resultsBox.style.display = 'none';
-        }
-    }
+        <div class="card">
+            <h3>Reserve a Private Queue Representative</h3>
+            <form id="booking-form" onsubmit="handleBooking(event)">
+                <div class="grid-2">
+                    <div>
+                        <label>Client Full Name</label>
+                        <input type="text" id="client-name" placeholder="e.g., Jordan Vance" required>
+                    </div>
+                    <div>
+                        <label>Mobile Number</label>
+                        <input type="tel" id="client-phone" placeholder="e.g., (313) 555-0192" required>
+                    </div>
+                </div>
 
-    async function reverseLookupName(lat, lng) {
-        try {
-            const geoHost = ['nominatim', 'openstreetmap', 'org'].join('.');
-            const res = await fetch(`https://${geoHost}/reverse?format=json&lat=${lat}&lon=${lng}`);
-            const data = await res.json();
-            if (data && data.display_name) {
-                mapState.placeName = data.display_name.split(',').slice(0, 2).join(',');
-                renderRealMap();
-            }
-        } catch (e) {}
-    }
+                <label>Attire &amp; Appearance (For Discreet Handoff)</label>
+                <input type="text" id="appearance" placeholder="e.g., Camel trench coat, royal blue sneakers, leather tote" required>
 
+                <div class="grid-2">
+                    <div>
+                        <label>Establishment or Venue</label>
+                        <input type="text" id="venue-name" placeholder="e.g., Somerset Collection" required>
+                    </div>
+                    <div>
+                        <label>Exact Entrance / Queue Point</label>
+                        <input type="text" id="location-details" placeholder="e.g., North valet entrance, main door" required>
+                    </div>
+                </div>
+
+                <div class="grid-3">
+                    <div>
+                        <label>Hourly Rate ($/hr)</label>
+                        <input type="number" id="rate-input" step="1" min="20" value="40" oninput="calcTotal()" required>
+                    </div>
+                    <div>
+                        <label>Duration (Hrs)</label>
+                        <input type="number" id="hours-input" step="0.5" min="0.5" value="1.5" oninput="calcTotal()" required>
+                    </div>
+                    <div>
+                        <label>Concierge Tip ($)</label>
+                        <input type="number" id="tip-input" step="1" min="0" value="10" oninput="calcTotal()" required>
+                    </div>
+                </div>
+
+                <div class="ledger-box">
+                    <div class="ledger-row">
                         <span>Queue Service Subtotal:</span>
                         <span id="subtotal-display">$60.00</span>
                     </div>
@@ -636,7 +621,6 @@
         document.getElementById('total-display').innerText = '$' + total.toFixed(2);
     }
 
-    /* REAL GLOBAL SLIPPY TILE GOOGLE-STYLE MAP + LIVE WORLDWIDE PLACE SEARCH */
     const tileCache = {};
     let searchTimer = null;
     let mapState = {
@@ -677,8 +661,9 @@
 
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        const sub = ['a', 'b', 'c', 'd'][Math.abs(wrappedX + y) % 4];
-        img.src = `https://${sub}about:sanitized{z}/${wrappedX}/${y}.png`;
+        const sub = ['a', 'b', 'c'][Math.abs(wrappedX + y) % 3];
+        const host = ['tile', 'openstreetmap', 'org'].join('.');
+        img.src = `https://${sub}.${host}/${z}/${wrappedX}/${y}.png`;
         img.onload = () => renderRealMap();
         tileCache[key] = img;
         return img;
@@ -710,7 +695,8 @@
             return;
         }
         try {
-            const url = `https://openstreetmap.org{encodeURIComponent(query)}`;
+            const geoHost = ['nominatim', 'openstreetmap', 'org'].join('.');
+            const url = `https://${geoHost}/search?format=json&limit=5&q=${encodeURIComponent(query)}`;
             const res = await fetch(url);
             const places = await res.json();
             if (!places || places.length === 0) {
@@ -738,7 +724,8 @@
 
     async function reverseLookupName(lat, lng) {
         try {
-            const res = await fetch(`https://openstreetmap.org{lat}&lon=${lng}`);
+            const geoHost = ['nominatim', 'openstreetmap', 'org'].join('.');
+            const res = await fetch(`https://${geoHost}/reverse?format=json&lat=${lat}&lon=${lng}`);
             const data = await res.json();
             if (data && data.display_name) {
                 mapState.placeName = data.display_name.split(',').slice(0, 2).join(',');
@@ -792,12 +779,10 @@
             }
         }
 
-        // Convert Pin Lat/Lng to Screen Coordinates
         const pinWorld = latLngToWorldPixel(mapState.pinLat, mapState.pinLng, z);
         const px = pinWorld.x - topLeftX;
         const py = pinWorld.y - topLeftY;
 
-        // Classic Google Maps Red Teardrop Pin
         ctx.beginPath();
         ctx.ellipse(px, py, 8, 4, 0, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
@@ -818,7 +803,6 @@
         ctx.fillStyle = '#811411';
         ctx.fill();
 
-        // White Info Bubble above pin showing real street/place name
         const labelText = `${mapState.placeName} (${mapState.pinLat.toFixed(4)}, ${mapState.pinLng.toFixed(4)})`;
         ctx.font = 'bold 11px sans-serif';
         const textWidth = ctx.measureText(labelText).width;
@@ -837,7 +821,6 @@
         ctx.fillStyle = '#202124';
         ctx.fillText(labelText, boxX + 10, boxY + 16);
 
-        // Bottom Helper Bar
         ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
         ctx.fillRect(0, h - 25, w, 25);
         ctx.fillStyle = '#3C4043';
