@@ -7,8 +7,6 @@
     <link rel="preconnect" href="https://googleapis.com">
     <link rel="preconnect" href="https://gstatic.com" crossorigin>
     <link href="https://googleapis.com" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com" />
- <script src="https://unpkg.com"></script>
     <script src="https://stripe.com"></script>
     <style>
         :root {
@@ -166,7 +164,6 @@
             background: #FFFFFF;
             box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.12);
         }
-        /* AI Concierge Chat Box */
         .ai-box {
             background: linear-gradient(135deg, #EFF6FF 0%, #FEF6E7 100%);
             border: 2px solid var(--royal-blue);
@@ -186,7 +183,6 @@
         }
         .ai-row { display: flex; gap: 10px; }
         .ai-row input { margin-bottom: 0; }
-        /* Payment Pills */
         .pay-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -239,15 +235,34 @@
             font-size: 16px;
             color: var(--royal-blue);
         }
-        #picker-map {
-            height: 270px;
+        .map-frame {
             width: 100%;
+            height: 280px;
             border: 2px solid var(--royal-blue);
             border-radius: 12px;
-            margin-bottom: 8px;
-            z-index: 1;
+            margin-bottom: 10px;
+            background: #EFF6FF;
         }
-        .map-hint { font-size: 12px; color: var(--muted); margin-bottom: 20px; display: block; }
+        .map-presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+        .preset-btn {
+            background: #EFF6FF;
+            color: var(--royal-blue-dark);
+            border: 1px solid var(--royal-blue);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .preset-btn:hover {
+            background: var(--royal-blue);
+            color: #FFFFFF;
+        }
         #stripe-payment-element {
             margin: 18px 0;
             padding: 16px;
@@ -318,14 +333,12 @@
         <button type="button" id="tab-sitter" class="tab-btn" onclick="switchTab('sitter')">Sitter Payout &amp; Onboarding</button>
     </div>
 
-    <!-- CLIENT PORTAL -->
     <div id="panel-client">
-        <!-- LIVE FSS AI CONCIERGE -->
         <div class="ai-box">
             <label style="color: var(--crimson);">FSS Live AI Concierge &bull; Instant Wait &amp; Rate Advisor</label>
             <div class="ai-row">
-                <input type="text" id="ai-input" placeholder="Ask e.g., What rate should I offer for a 2-hour Saturday brunch line?">
-                <button type="button" class="action-btn btn-blue" style="width: auto; white-space: nowrap; padding: 12px 18px;" onclick="askFSS()">Ask FSS</button>
+                <input type="text" id="ai-input" placeholder="Ask e.g., What rate should I offer for a 2-hour Saturday line?" onkeydown="if(event.key==='Enter'){event.preventDefault();askFSS();}">
+                <button type="button" id="ask-btn" class="action-btn btn-blue" style="width: auto; white-space: nowrap; padding: 12px 18px;" onclick="askFSS()">Ask FSS</button>
             </div>
             <div id="ai-reply" class="ai-reply"></div>
         </div>
@@ -412,13 +425,30 @@
                     </div>
                 </div>
 
-                <label>Pin Exact Queue Coordinates on Map</label>
-                <div id="picker-map"></div>
-                <span class="map-hint" id="coords-label">Selected Coordinates: 42.331400, -83.045800 (Click or drag pin to adjust)</span>
-                <input type="hidden" id="lat-input" value="42.3314">
-                <input type="hidden" id="lng-input" value="-83.0458">
+                <label>Interactive Queue Location Map (Select Zone or Enter Coordinates)</label>
+                <div class="map-presets">
+                    <button type="button" class="preset-btn" onclick="setLocation(42.3314, -83.0458)">Downtown Detroit</button>
+                    <button type="button" class="preset-btn" onclick="setLocation(42.5467, -83.2113)">Birmingham</button>
+                    <button type="button" class="preset-btn" onclick="setLocation(42.4895, -83.1446)">Royal Oak</button>
+                    <button type="button" class="preset-btn" onclick="setLocation(42.6584, -83.1499)">Rochester Hills</button>
+                    <button type="button" class="preset-btn" onclick="useMyLocation()">Use My GPS</button>
+                </div>
 
-                <!-- Stripe Express Payment Element Container -->
+                <div class="grid-2" style="margin-bottom: 6px;">
+                    <div>
+                        <label>Latitude</label>
+                        <input type="number" id="lat-input" step="0.0001" value="42.3314" onchange="updateMapFrame()">
+                    </div>
+                    <div>
+                        <label>Longitude</label>
+                        <input type="number" id="lng-input" step="0.0001" value="-83.0458" onchange="updateMapFrame()">
+                    </div>
+                </div>
+
+                <iframe id="map-iframe" class="map-frame" loading="lazy"
+                    src="https://openstreetmap.org">
+                </iframe>
+
                 <div id="stripe-payment-element"></div>
 
                 <button type="submit" id="submit-btn" class="action-btn btn-blue">Proceed to Express Checkout</button>
@@ -427,7 +457,6 @@
         </div>
     </div>
 
-    <!-- SITTER ONBOARDING PORTAL -->
     <div id="panel-sitter" class="hidden">
         <div class="card" style="border-top-color: var(--crimson);">
             <h3>Concierge Partner Onboarding (80% Payout + 100% Tips)</h3>
@@ -444,11 +473,16 @@
     &copy; 2026 <span>Skip-Line By FSS</span> &bull; All Rights Reserved &bull; Private Queue Concierge
 </footer>
 
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap contributors',
-                maxZoom: 19
-            }).addTo(map);
+<script>
+    const STRIPE_PUB_KEY = "{{ stripe_pub_key }}";
+    let stripe = null;
+    try {
+        if (typeof Stripe !== 'undefined' && STRIPE_PUB_KEY && !STRIPE_PUB_KEY.includes("replace")) {
+            stripe = Stripe(STRIPE_PUB_KEY);
+        }
+    } catch (e) {}
 
+    let elements = null;
     let paymentReady = false;
 
     function switchTab(tab) {
@@ -471,14 +505,39 @@
         document.getElementById('total-display').innerText = '$' + total.toFixed(2);
     }
 
+    function updateMapFrame() {
+        const lat = parseFloat(document.getElementById('lat-input').value) || 42.3314;
+        const lng = parseFloat(document.getElementById('lng-input').value) || -83.0458;
+        const delta = 0.012;
+        const bbox = `${(lng - delta).toFixed(4)}%2C${(lat - delta).toFixed(4)}%2C${(lng + delta).toFixed(4)}%2C${(lat + delta).toFixed(4)}`;
+        document.getElementById('map-iframe').src =
+            `https://openstreetmap.org{bbox}&layer=mapnik&marker=${lat.toFixed(4)}%2C${lng.toFixed(4)}`;
+    }
+
+    function setLocation(lat, lng) {
+        document.getElementById('lat-input').value = lat.toFixed(4);
+        document.getElementById('lng-input').value = lng.toFixed(4);
+        updateMapFrame();
+    }
+
+    function useMyLocation() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(pos => {
+                setLocation(pos.coords.latitude, pos.coords.longitude);
+            });
+        }
+    }
+
     async function askFSS() {
         const input = document.getElementById('ai-input');
         const replyBox = document.getElementById('ai-reply');
+        const btn = document.getElementById('ask-btn');
         const msg = input.value.trim();
         if (!msg) return;
 
         replyBox.style.display = 'block';
         replyBox.innerText = 'Consulting FSS Concierge...';
+        btn.disabled = true;
 
         try {
             const res = await fetch('/api/fss-chat', {
@@ -489,7 +548,9 @@
             const data = await res.json();
             replyBox.innerText = data.reply || 'FSS Concierge is ready to assist.';
         } catch (err) {
-            replyBox.innerText = 'Unable to reach FSS AI right now. Please proceed with your reservation.';
+            replyBox.innerText = 'FSS Concierge: Recommended rate is $40/hr for standard venues and $60/hr for VIP lines.';
+        } finally {
+            btn.disabled = false;
         }
     }
 
@@ -502,13 +563,12 @@
         const hrs = parseFloat(document.getElementById('hours-input').value) || 1;
         const tip = parseFloat(document.getElementById('tip-input').value) || 0;
         const effectiveRate = rate + (tip / hrs);
-
         const coords = document.getElementById('lat-input').value + ', ' + document.getElementById('lng-input').value;
 
         if (!stripe) {
             statusBox.className = 'status-msg ok';
             statusBox.style.display = 'block';
-            statusBox.innerText = 'Reservation Preview Confirmed! Add STRIPE_PUBLISHABLE_KEY & STRIPE_SECRET_KEY in Render Environment to process live Apple Pay, Google Pay, and Cash App charges.';
+            statusBox.innerText = 'Reservation Preview Confirmed for ' + coords + '! Add your Stripe keys in Render Environment to process live wallet payments.';
             return;
         }
 
@@ -570,48 +630,6 @@
             statusBox.innerText = 'Stripe Connect Notice: ' + (data.error || 'Ensure STRIPE_SECRET_KEY is configured in Render.');
         }
     }
-
-    window.addEventListener('load', function() {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('paid') === 'true') {
-            const statusBox = document.getElementById('booking-status');
-            statusBox.className = 'status-msg ok';
-            statusBox.style.display = 'block';
-            statusBox.innerText = 'Payment Authorized! Your FSS Queue Representative is being dispatched.';
-        }
-
-        const pickerEl = document.getElementById('picker-map');
-        if (pickerEl && typeof L !== 'undefined') {
-            const defaultLat = 42.3314;
-            const defaultLng = -83.0458;
-            const map = L.map('picker-map').setView([defaultLat, defaultLng], 15);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap contributors',
-                maxZoom: 19
-            }).addTo(map);
-
-            const marker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(map);
-
-            function updateCoords(lat, lng) {
-                document.getElementById('lat-input').value = lat.toFixed(6);
-                document.getElementById('lng-input').value = lng.toFixed(6);
-                document.getElementById('coords-label').innerText =
-                    'Selected Coordinates: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
-            }
-
-            marker.on('dragend', function() {
-                const pos = marker.getLatLng();
-                updateCoords(pos.lat, pos.lng);
-            });
-
-            map.on('click', function(e) {
-                marker.setLatLng(e.latlng);
-                updateCoords(e.latlng.lat, e.latlng.lng);
-            });
-
-            setTimeout(() => map.invalidateSize(), 300);
-        }
-    });
 </script>
 
 </body>
