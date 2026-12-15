@@ -15,32 +15,38 @@ client = genai.Client(api_key=GEMINI_API_KEY, vertexai=is_vertex_key) if GEMINI_
 
 @app.route("/")
 def home():
-    return render_template("index.html", stripe_pub_key=STRIPE_PUBLISHABLE_KEY)
-
-
-# 1. FSS AI CONCIERGE ENDPOINT
 @app.route("/api/fss-chat", methods=["POST"])
 def fss_chat():
     data = request.get_json() or {}
     user_message = data.get("message", "").strip()
+    q = user_message.lower()
 
-    if not client:
-        return jsonify({
-            "reply": "FSS Concierge Note: Add your GEMINI_API_KEY in Render's Environment tab to activate live AI responses."
-        })
+    if client:
+        try:
+            prompt = (
+                "You are FSS, a luxury personal queue concierge for 'Skip-Line By FSS'. "
+                "Keep answers concise, polished, and helpful. "
+                f"User says: {user_message}"
+            )
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+            )
+            return jsonify({"reply": response.text})
+        except Exception:
+            pass
 
-    try:
-        prompt = (
-            "You are FSS, a hyper-luxury British-heritage inspired personal queue concierge "
-            "for 'Skip-Line By FSS'. Keep answers concise, polished, and helpful. "
-            "Help clients estimate wait times, recommend fair hourly rates ($25-$75/hr), "
-            f"and prepare handoff details. User says: {user_message}"
-        )
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-        )
-        return jsonify({"reply": response.text})
+    if "name" in q or "who" in q or "what is this" in q:
+        reply = "Welcome to Skip-Line By FSS — your bespoke on-demand queue concierge. We dispatch verified representatives to hold your spot in line."
+    elif "rate" in q or "price" in q or "cost" in q or "charge" in q or "hour" in q:
+        reply = "For standard restaurant or retail queues, we recommend $35–$45/hr. For high-demand club, concert, or VIP lines, $55–$75/hr attracts immediate top-tier representatives."
+    elif "how" in q or "work" in q:
+        reply = "Pin your venue's exact queue spot on the map below, select your rate and payment method, and your representative will hold your place and alert you before reaching the front."
+    else:
+        reply = "At your service from Skip-Line By FSS. Reserving a representative at $40/hr for 1.5 to 2 hours ensures a seamless, zero-wait arrival."
+
+    return jsonify({"reply": reply})
+
     except Exception as e:
         return jsonify({
             "reply": f"FSS Concierge API Notice: {str(e)}"
