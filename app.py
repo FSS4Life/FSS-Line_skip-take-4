@@ -9,8 +9,8 @@ app = Flask(__name__)
 stripe.api_key = os.environ.get("STRIPE_SECRET_KEY")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "pk_test_replace_with_your_key")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-
-client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+is_vertex_key = bool(GEMINI_API_KEY and GEMINI_API_KEY.startswith("AQ."))
+client = genai.Client(api_key=GEMINI_API_KEY, vertexai=is_vertex_key) if GEMINI_API_KEY else None
 
 
 @app.route("/")
@@ -26,7 +26,7 @@ def fss_chat():
 
     if not client:
         return jsonify({
-            "reply": "FSS Concierge Note: Add your GEMINI_API_KEY in Render's Environment tab to activate live AI responses. Standard queue representation begins at $25/hr."
+            "reply": "FSS Concierge Note: Add your GEMINI_API_KEY in Render's Environment tab to activate live AI responses."
         })
 
     try:
@@ -41,6 +41,11 @@ def fss_chat():
             contents=prompt,
         )
         return jsonify({"reply": response.text})
+    except Exception as e:
+        return jsonify({
+            "reply": f"FSS Concierge API Notice: {str(e)}"
+        }), 500
+
     except Exception:
         return jsonify({
             "reply": "FSS Concierge is momentarily attending another client. Please proceed with your reservation below."
