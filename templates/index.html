@@ -235,14 +235,6 @@
             font-size: 16px;
             color: var(--royal-blue);
         }
-        .map-frame {
-            width: 100%;
-            height: 280px;
-            border: 2px solid var(--royal-blue);
-            border-radius: 12px;
-            margin-bottom: 10px;
-            background: #EFF6FF;
-        }
         .map-presets {
             display: flex;
             flex-wrap: wrap;
@@ -251,8 +243,9 @@
         }
         .preset-btn {
             background: #EFF6FF;
-                         <canvas id="world-canvas" width="760" height="270" style="width:100%; height:270px; border:2px solid #1D4ED8; border-radius:12px; cursor:crosshair; display:block; margin-bottom:10px;"></canvas>
-
+            color: var(--royal-blue-dark);
+            border: 1px solid var(--royal-blue);
+            padding: 6px 12px;
             border-radius: 8px;
             font-size: 11px;
             font-weight: 700;
@@ -414,7 +407,95 @@
                         <input type="radio" id="pay-google" name="payment_method" value="Google Pay">
                         <label for="pay-google">Google Pay</label>
                     </div>
-                       function updateMapFrame() {
+                    <div class="pay-option">
+                        <input type="radio" id="pay-cashapp" name="payment_method" value="Cash App">
+                        <label for="pay-cashapp">Cash App</label>
+                    </div>
+                    <div class="pay-option">
+                        <input type="radio" id="pay-venmo" name="payment_method" value="Venmo">
+                        <label for="pay-venmo">Venmo</label>
+                    </div>
+                </div>
+
+                <label>Interactive Queue Location Map (Select Zone or Enter Coordinates)</label>
+                <div class="map-presets">
+                    <button type="button" class="preset-btn" onclick="setLocation(42.3314, -83.0458)">Downtown Detroit</button>
+                    <button type="button" class="preset-btn" onclick="setLocation(42.5467, -83.2113)">Birmingham</button>
+                    <button type="button" class="preset-btn" onclick="setLocation(42.4895, -83.1446)">Royal Oak</button>
+                    <button type="button" class="preset-btn" onclick="setLocation(42.6584, -83.1499)">Rochester Hills</button>
+                    <button type="button" class="preset-btn" onclick="useMyLocation()">Use My GPS</button>
+                </div>
+
+                <div class="grid-2" style="margin-bottom: 6px;">
+                    <div>
+                        <label>Latitude</label>
+                        <input type="number" id="lat-input" step="0.0001" value="42.3314" onchange="updateMapFrame()">
+                    </div>
+                    <div>
+                        <label>Longitude</label>
+                        <input type="number" id="lng-input" step="0.0001" value="-83.0458" onchange="updateMapFrame()">
+                    </div>
+                </div>
+
+                <canvas id="world-canvas" width="760" height="270" style="width:100%; height:270px; border:2px solid #1D4ED8; border-radius:12px; cursor:crosshair; display:block; margin-bottom:14px;"></canvas>
+
+                <div id="stripe-payment-element"></div>
+
+                <button type="submit" id="submit-btn" class="action-btn btn-blue">Proceed to Express Checkout</button>
+                <div id="booking-status" class="status-msg"></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="panel-sitter" class="hidden">
+        <div class="card" style="border-top-color: var(--crimson);">
+            <h3>Concierge Partner Onboarding (80% Payout + 100% Tips)</h3>
+            <p style="font-size: 14px; color: var(--muted); margin-bottom: 20px;">
+                Connect your bank account or debit card via <strong>Stripe Express</strong> to receive instant automatic payouts (80% of every hourly booking plus 100% of client tips). <strong>Skip-Line By FSS</strong> retains a 20% platform service commission automatically.
+            </p>
+            <button type="button" class="action-btn btn-emerald" onclick="startOnboarding()">Connect Payout Account with Stripe</button>
+            <div id="onboard-status" class="status-msg"></div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    &copy; 2026 <span>Skip-Line By FSS</span> &bull; All Rights Reserved &bull; Private Queue Concierge
+</footer>
+
+<script>
+    const STRIPE_PUB_KEY = "{{ stripe_pub_key }}";
+    let stripe = null;
+    try {
+        if (typeof Stripe !== 'undefined' && STRIPE_PUB_KEY && !STRIPE_PUB_KEY.includes("replace")) {
+            stripe = Stripe(STRIPE_PUB_KEY);
+        }
+    } catch (e) {}
+
+    let elements = null;
+    let paymentReady = false;
+
+    function switchTab(tab) {
+        document.getElementById('panel-client').classList.toggle('hidden', tab !== 'client');
+        document.getElementById('panel-sitter').classList.toggle('hidden', tab !== 'sitter');
+        document.getElementById('tab-client').classList.toggle('active', tab === 'client');
+        document.getElementById('tab-sitter').classList.toggle('active', tab === 'sitter');
+    }
+
+    function calcTotal() {
+        const rate = parseFloat(document.getElementById('rate-input').value) || 0;
+        const hrs = parseFloat(document.getElementById('hours-input').value) || 0;
+        const tip = parseFloat(document.getElementById('tip-input').value) || 0;
+        const sub = rate * hrs;
+        const fee = sub * 0.20;
+        const total = sub + tip;
+        document.getElementById('subtotal-display').innerText = '$' + sub.toFixed(2);
+        document.getElementById('tip-display').innerText = '$' + tip.toFixed(2);
+        document.getElementById('fee-display').innerText = '$' + fee.toFixed(2);
+        document.getElementById('total-display').innerText = '$' + total.toFixed(2);
+    }
+
+    function updateMapFrame() {
         const canvas = document.getElementById('world-canvas');
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
@@ -478,114 +559,6 @@
         ctx.fillStyle = '#FDE68A';
         ctx.font = 'bold 11px sans-serif';
         ctx.fillText(`PINNED: ${lat.toFixed(4)}°, ${lng.toFixed(4)}° (Click map to move)`, 20, h - 18);
-    }
-
-    window.addEventListener('load', function() {
-        const canvas = document.getElementById('world-canvas');
-        if (canvas) {
-            canvas.addEventListener('click', function(e) {
-                const rect = canvas.getBoundingClientRect();
-                const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-                const y = (e.clientY - rect.top) * (canvas.height / rect.height);
-                const lng = (x / canvas.width) * 360 - 180;
-                const lat = 90 - (y / canvas.height) * 180;
-                document.getElementById('lat-input').value = lat.toFixed(4);
-                document.getElementById('lng-input').value = lng.toFixed(4);
-                updateMapFrame();
-            });
-            updateMapFrame();
-        }
-    });
-
-                </div>
-
-                <label>Interactive Queue Location Map (Select Zone or Enter Coordinates)</label>
-                <div class="map-presets">
-                    <button type="button" class="preset-btn" onclick="setLocation(42.3314, -83.0458)">Downtown Detroit</button>
-                    <button type="button" class="preset-btn" onclick="setLocation(42.5467, -83.2113)">Birmingham</button>
-                    <button type="button" class="preset-btn" onclick="setLocation(42.4895, -83.1446)">Royal Oak</button>
-                    <button type="button" class="preset-btn" onclick="setLocation(42.6584, -83.1499)">Rochester Hills</button>
-                    <button type="button" class="preset-btn" onclick="useMyLocation()">Use My GPS</button>
-                </div>
-
-                <div class="grid-2" style="margin-bottom: 6px;">
-                    <div>
-                        <label>Latitude</label>
-                        <input type="number" id="lat-input" step="0.0001" value="42.3314" onchange="updateMapFrame()">
-                    </div>
-                    <div>
-                        <label>Longitude</label>
-                        <input type="number" id="lng-input" step="0.0001" value="-83.0458" onchange="updateMapFrame()">
-                    </div>
-                </div>
-
-                <iframe id="map-iframe" class="map-frame" loading="lazy"
-                    src="https://openstreetmap.org">
-                </iframe>
-
-                <div id="stripe-payment-element"></div>
-
-                <button type="submit" id="submit-btn" class="action-btn btn-blue">Proceed to Express Checkout</button>
-                <div id="booking-status" class="status-msg"></div>
-            </form>
-        </div>
-    </div>
-
-    <div id="panel-sitter" class="hidden">
-        <div class="card" style="border-top-color: var(--crimson);">
-            <h3>Concierge Partner Onboarding (80% Payout + 100% Tips)</h3>
-            <p style="font-size: 14px; color: var(--muted); margin-bottom: 20px;">
-                Connect your bank account or debit card via <strong>Stripe Express</strong> to receive instant automatic payouts (80% of every hourly booking plus 100% of client tips). <strong>Skip-Line By FSS</strong> retains a 20% platform service commission automatically.
-            </p>
-            <button type="button" class="action-btn btn-emerald" onclick="startOnboarding()">Connect Payout Account with Stripe</button>
-            <div id="onboard-status" class="status-msg"></div>
-        </div>
-    </div>
-</div>
-
-<footer>
-    &copy; 2026 <span>Skip-Line By FSS</span> &bull; All Rights Reserved &bull; Private Queue Concierge
-</footer>
-
-<script>
-    const STRIPE_PUB_KEY = "{{ stripe_pub_key }}";
-    let stripe = null;
-    try {
-        if (typeof Stripe !== 'undefined' && STRIPE_PUB_KEY && !STRIPE_PUB_KEY.includes("replace")) {
-            stripe = Stripe(STRIPE_PUB_KEY);
-        }
-    } catch (e) {}
-
-    let elements = null;
-    let paymentReady = false;
-
-    function switchTab(tab) {
-        document.getElementById('panel-client').classList.toggle('hidden', tab !== 'client');
-        document.getElementById('panel-sitter').classList.toggle('hidden', tab !== 'sitter');
-        document.getElementById('tab-client').classList.toggle('active', tab === 'client');
-        document.getElementById('tab-sitter').classList.toggle('active', tab === 'sitter');
-    }
-
-    function calcTotal() {
-        const rate = parseFloat(document.getElementById('rate-input').value) || 0;
-        const hrs = parseFloat(document.getElementById('hours-input').value) || 0;
-        const tip = parseFloat(document.getElementById('tip-input').value) || 0;
-        const sub = rate * hrs;
-        const fee = sub * 0.20;
-        const total = sub + tip;
-        document.getElementById('subtotal-display').innerText = '$' + sub.toFixed(2);
-        document.getElementById('tip-display').innerText = '$' + tip.toFixed(2);
-        document.getElementById('fee-display').innerText = '$' + fee.toFixed(2);
-        document.getElementById('total-display').innerText = '$' + total.toFixed(2);
-    }
-
-    function updateMapFrame() {
-        const lat = parseFloat(document.getElementById('lat-input').value) || 42.3314;
-        const lng = parseFloat(document.getElementById('lng-input').value) || -83.0458;
-        const delta = 0.012;
-        const bbox = `${(lng - delta).toFixed(4)}%2C${(lat - delta).toFixed(4)}%2C${(lng + delta).toFixed(4)}%2C${(lat + delta).toFixed(4)}`;
-        document.getElementById('map-iframe').src =
-            `https://openstreetmap.org{bbox}&layer=mapnik&marker=${lat.toFixed(4)}%2C${lng.toFixed(4)}`;
     }
 
     function setLocation(lat, lng) {
@@ -704,6 +677,23 @@
             statusBox.innerText = 'Stripe Connect Notice: ' + (data.error || 'Ensure STRIPE_SECRET_KEY is configured in Render.');
         }
     }
+
+    window.addEventListener('load', function() {
+        const canvas = document.getElementById('world-canvas');
+        if (canvas) {
+            canvas.addEventListener('click', function(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+                const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+                const lng = (x / canvas.width) * 360 - 180;
+                const lat = 90 - (y / canvas.height) * 180;
+                document.getElementById('lat-input').value = lat.toFixed(4);
+                document.getElementById('lng-input').value = lng.toFixed(4);
+                updateMapFrame();
+            });
+            updateMapFrame();
+        }
+    });
 </script>
 
 </body>
