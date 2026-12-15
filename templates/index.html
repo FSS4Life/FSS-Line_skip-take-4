@@ -251,9 +251,8 @@
         }
         .preset-btn {
             background: #EFF6FF;
-            color: var(--royal-blue-dark);
-            border: 1px solid var(--royal-blue);
-            padding: 6px 12px;
+                         <canvas id="world-canvas" width="760" height="270" style="width:100%; height:270px; border:2px solid #1D4ED8; border-radius:12px; cursor:crosshair; display:block; margin-bottom:10px;"></canvas>
+
             border-radius: 8px;
             font-size: 11px;
             font-weight: 700;
@@ -415,14 +414,89 @@
                         <input type="radio" id="pay-google" name="payment_method" value="Google Pay">
                         <label for="pay-google">Google Pay</label>
                     </div>
-                    <div class="pay-option">
-                        <input type="radio" id="pay-cashapp" name="payment_method" value="Cash App">
-                        <label for="pay-cashapp">Cash App</label>
-                    </div>
-                    <div class="pay-option">
-                        <input type="radio" id="pay-venmo" name="payment_method" value="Venmo">
-                        <label for="pay-venmo">Venmo</label>
-                    </div>
+                       function updateMapFrame() {
+        const canvas = document.getElementById('world-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        const lat = parseFloat(document.getElementById('lat-input').value) || 42.3314;
+        const lng = parseFloat(document.getElementById('lng-input').value) || -83.0458;
+
+        const ocean = ctx.createLinearGradient(0, 0, 0, h);
+        ocean.addColorStop(0, '#DBEAFE');
+        ocean.addColorStop(1, '#BFDBFE');
+        ctx.fillStyle = ocean;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.18)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= w; x += w / 12) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y <= h; y += h / 6) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        ctx.fillStyle = '#FEF6E7';
+        ctx.strokeStyle = '#D4A359';
+        ctx.lineWidth = 2;
+        const continents = [
+            [[95,45],[195,40],[230,85],[205,135],[165,145],[140,115],[110,95]],
+            [[195,155],[245,165],[255,215],[220,255],[195,235],[185,185]],
+            [[345,45],[425,40],[435,85],[395,95],[350,85]],
+            [[350,105],[425,105],[445,165],[410,225],[375,215],[355,155]],
+            [[440,40],[625,45],[645,115],[575,145],[485,130],[445,95]],
+            [[575,175],[645,175],[650,220],[580,225]]
+        ];
+        continents.forEach(poly => {
+            ctx.beginPath();
+            poly.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        });
+
+        const pinX = ((lng + 180) / 360) * w;
+        const pinY = ((90 - lat) / 180) * h;
+
+        ctx.beginPath();
+        ctx.arc(pinX, pinY, 16, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(pinX, pinY, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#E11D48';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+
+        ctx.fillStyle = '#0F172A';
+        ctx.fillRect(12, h - 34, 265, 24);
+        ctx.fillStyle = '#FDE68A';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(`PINNED: ${lat.toFixed(4)}°, ${lng.toFixed(4)}° (Click map to move)`, 20, h - 18);
+    }
+
+    window.addEventListener('load', function() {
+        const canvas = document.getElementById('world-canvas');
+        if (canvas) {
+            canvas.addEventListener('click', function(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+                const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+                const lng = (x / canvas.width) * 360 - 180;
+                const lat = 90 - (y / canvas.height) * 180;
+                document.getElementById('lat-input').value = lat.toFixed(4);
+                document.getElementById('lng-input').value = lng.toFixed(4);
+                updateMapFrame();
+            });
+            updateMapFrame();
+        }
+    });
+
                 </div>
 
                 <label>Interactive Queue Location Map (Select Zone or Enter Coordinates)</label>
