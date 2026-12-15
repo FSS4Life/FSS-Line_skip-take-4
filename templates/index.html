@@ -444,10 +444,11 @@
     &copy; 2026 <span>Skip-Line By FSS</span> &bull; All Rights Reserved &bull; Private Queue Concierge
 </footer>
 
-<script>
-    const STRIPE_PUB_KEY = "{{ stripe_pub_key }}";
-    const stripe = (STRIPE_PUB_KEY && !STRIPE_PUB_KEY.includes("replace")) ? Stripe(STRIPE_PUB_KEY) : null;
-    let elements = null;
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+
     let paymentReady = false;
 
     function switchTab(tab) {
