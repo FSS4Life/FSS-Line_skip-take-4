@@ -2,4 +2,4 @@ flask
 gunicorn
 stripe
 google-genai
-
+psycopg2-binary
