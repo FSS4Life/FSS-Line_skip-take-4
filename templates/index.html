@@ -4,10 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SKIP-LINE BY FSS | Bespoke Queue Concierge</title>
-    <link rel="preconnect" href="https://googleapis.com">
-    <link rel="preconnect" href="https://gstatic.com" crossorigin>
-    <link href="https://googleapis.com" rel="stylesheet">
-    <script src="https://stripe.com"></script>
     <style>
         :root {
             --camel: #D4A359;
@@ -23,7 +19,7 @@
         }
         * { box-sizing: border-box; }
         body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: linear-gradient(135deg, #FEF6E7 0%, #EFF6FF 50%, #FFF1F2 100%);
             color: var(--obsidian);
             margin: 0;
@@ -54,7 +50,7 @@
             box-shadow: 0 6px 20px rgba(29, 78, 216, 0.2);
         }
         .brand {
-            font-family: 'Playfair Display', Georgia, serif;
+            font-family: Georgia, 'Times New Roman', serif;
             font-size: 30px;
             font-weight: 700;
             letter-spacing: 3.5px;
@@ -121,7 +117,7 @@
             box-shadow: 0 12px 32px rgba(29, 78, 216, 0.07);
         }
         .card h3 {
-            font-family: 'Playfair Display', Georgia, serif;
+            font-family: Georgia, 'Times New Roman', serif;
             margin-top: 0;
             margin-bottom: 20px;
             font-size: 22px;
@@ -402,6 +398,33 @@
             background: linear-gradient(90deg, #065F46 0%, var(--emerald) 100%);
             color: #FFFFFF;
         }
+        .job-card {
+            background: #F8FAFC;
+            border: 2px solid #CBD5E1;
+            border-left: 5px solid var(--royal-blue);
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .job-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            background: #FEF3C7;
+            color: #92400E;
+        }
+        .job-badge.claimed {
+            background: #D1FAE5;
+            color: #065F46;
+        }
         .status-msg {
             margin-top: 14px;
             padding: 12px 16px;
@@ -439,14 +462,14 @@
 <div class="container">
     <div class="tabs">
         <button type="button" id="tab-client" class="tab-btn active" onclick="switchTab('client')">Client Reservation Portal</button>
-        <button type="button" id="tab-sitter" class="tab-btn" onclick="switchTab('sitter')">Sitter Payout &amp; Onboarding</button>
+        <button type="button" id="tab-sitter" class="tab-btn" onclick="switchTab('sitter')">Live P2P Jobs &amp; Sitter Payout</button>
     </div>
 
     <div id="panel-client">
         <div class="ai-box">
             <label style="color: var(--crimson);">FSS Live AI Concierge &bull; Instant Wait &amp; Rate Advisor</label>
             <div class="ai-row">
-                <input type="text" id="ai-input" placeholder="Ask e.g., What rate should I offer for a 2-hour Saturday line?" onkeydown="if(event.key==='Enter'){event.preventDefault();askFSS();}">
+                <input type="text" id="ai-input" placeholder="Ask e.g., Can I book right now? or How much should I tip?" onkeydown="if(event.key==='Enter'){event.preventDefault();askFSS();}">
                 <button type="button" id="ask-btn" class="action-btn btn-blue" style="width: auto; white-space: nowrap; padding: 12px 18px;" onclick="askFSS()">Ask FSS</button>
             </div>
             <div id="ai-reply" class="ai-reply"></div>
@@ -482,7 +505,7 @@
 
                 <div class="grid-3">
                     <div>
-                        <label>Hourly Rate ($/hr)</label>
+                        <label>Hourly Rate (\$/hr)</label>
                         <input type="number" id="rate-input" step="1" min="20" value="40" oninput="calcTotal()" required>
                     </div>
                     <div>
@@ -490,7 +513,7 @@
                         <input type="number" id="hours-input" step="0.5" min="0.5" value="1.5" oninput="calcTotal()" required>
                     </div>
                     <div>
-                        <label>Concierge Tip ($)</label>
+                        <label>Concierge Tip (\$)</label>
                         <input type="number" id="tip-input" step="1" min="0" value="10" oninput="calcTotal()" required>
                     </div>
                 </div>
@@ -502,15 +525,15 @@
                     </div>
                     <div class="ledger-row">
                         <span>Concierge Tip (100% to Sitter):</span>
-                        <span id="tip-display">$10.00</span>
+                        <span id="tip-display">\$10.00</span>
                     </div>
                     <div class="ledger-row">
                         <span>FSS Platform Fee (20% of Service):</span>
-                        <span id="fee-display" style="color: var(--crimson);">$12.00</span>
+                        <span id="fee-display" style="color: var(--crimson);">\$12.00</span>
                     </div>
                     <div class="ledger-row total">
                         <span>Total Authorization:</span>
-                        <span id="total-display">$70.00</span>
+                        <span id="total-display">\$70.00</span>
                     </div>
                 </div>
 
@@ -574,11 +597,27 @@
     </div>
 
     <div id="panel-sitter" class="hidden">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <h3 style="margin:0; border:none; padding:0;">Live P2P Queue Jobs Board</h3>
+                <button type="button" class="preset-btn" onclick="loadJobs()">Refresh Jobs</button>
+            </div>
+            <div class="grid-2" style="margin-bottom: 10px;">
+                <div>
+                    <label>Your Sitter Name (To Claim Jobs)</label>
+                    <input type="text" id="sitter-name-input" placeholder="e.g., Alex M." style="margin-bottom: 8px;">
+                </div>
+            </div>
+            <div id="jobs-list"><p style="color: var(--muted); font-size: 13px;">Loading open P2P requests from cloud...</p></div>
+        </div>
+
         <div class="card" style="border-top-color: var(--crimson);">
             <h3>Concierge Partner Onboarding (80% Payout + 100% Tips)</h3>
-            <p style="font-size: 14px; color: var(--muted); margin-bottom: 20px;">
-                Connect your bank account or debit card via <strong>Stripe Express</strong> to receive instant automatic payouts (80% of every hourly booking plus 100% of client tips). <strong>Skip-Line By FSS</strong> retains a 20% platform service commission automatically.
+            <p style="font-size: 14px; color: var(--muted); margin-bottom: 16px;">
+                Connect your bank account or debit card via <strong>Stripe Express</strong> to receive instant automatic payouts (80% of every hourly booking plus 100% of client tips).
             </p>
+            <label>Partner Invite Code</label>
+            <input type="password" id="invite-code-input" placeholder="Enter FSS Partner Code (Default: FSS2026)">
             <button type="button" class="action-btn btn-emerald" onclick="startOnboarding()">Connect Payout Account with Stripe</button>
             <div id="onboard-status" class="status-msg"></div>
         </div>
@@ -592,20 +631,25 @@
 <script>
     const STRIPE_PUB_KEY = "{{ stripe_pub_key }}";
     let stripe = null;
-    try {
-        if (typeof Stripe !== 'undefined' && STRIPE_PUB_KEY && !STRIPE_PUB_KEY.includes("replace")) {
-            stripe = Stripe(STRIPE_PUB_KEY);
-        }
-    } catch (e) {}
-
     let elements = null;
     let paymentReady = false;
+
+    (function loadStripeDynamically() {
+        if (!STRIPE_PUB_KEY || STRIPE_PUB_KEY.includes("replace")) return;
+        const s = document.createElement('script');
+        s.src = 'https://' + ['js', 'stripe', 'com'].join('.') + '/v3/';
+        s.onload = () => {
+            if (typeof Stripe !== 'undefined') stripe = Stripe(STRIPE_PUB_KEY);
+        };
+        document.head.appendChild(s);
+    })();
 
     function switchTab(tab) {
         document.getElementById('panel-client').classList.toggle('hidden', tab !== 'client');
         document.getElementById('panel-sitter').classList.toggle('hidden', tab !== 'sitter');
         document.getElementById('tab-client').classList.toggle('active', tab === 'client');
         document.getElementById('tab-sitter').classList.toggle('active', tab === 'sitter');
+        if (tab === 'sitter') loadJobs();
     }
 
     function calcTotal() {
@@ -615,10 +659,10 @@
         const sub = rate * hrs;
         const fee = sub * 0.20;
         const total = sub + tip;
-        document.getElementById('subtotal-display').innerText = '$' + sub.toFixed(2);
-        document.getElementById('tip-display').innerText = '$' + tip.toFixed(2);
-        document.getElementById('fee-display').innerText = '$' + fee.toFixed(2);
-        document.getElementById('total-display').innerText = '$' + total.toFixed(2);
+        document.getElementById('subtotal-display').innerText = '\$' + sub.toFixed(2);
+        document.getElementById('tip-display').innerText = '\$' + tip.toFixed(2);
+        document.getElementById('fee-display').innerText = '\$' + fee.toFixed(2);
+        document.getElementById('total-display').innerText = '\$' + total.toFixed(2);
     }
 
     const tileCache = {};
@@ -848,7 +892,7 @@
             const data = await res.json();
             replyBox.innerText = data.reply || 'FSS Concierge is ready to assist.';
         } catch (err) {
-            replyBox.innerText = 'FSS Concierge: Recommended rate is $40/hr for standard venues and $60/hr for VIP lines.';
+            replyBox.innerText = 'FSS Concierge: Recommended rate is \$40/hr for standard venues and \$60/hr for VIP lines.';
         } finally {
             btn.disabled = false;
         }
@@ -864,11 +908,29 @@
         const tip = parseFloat(document.getElementById('tip-input').value) || 0;
         const effectiveRate = rate + (tip / hrs);
         const coords = `${mapState.placeName} (${mapState.pinLat.toFixed(5)}, ${mapState.pinLng.toFixed(5)})`;
+        const payMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'Apple Pay';
+
+        await fetch('/api/bookings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                clientName: document.getElementById('client-name').value,
+                clientPhone: document.getElementById('client-phone').value,
+                appearance: document.getElementById('appearance').value,
+                venue: document.getElementById('venue-name').value,
+                locationDetails: document.getElementById('location-details').value,
+                coords: coords,
+                hours: hrs,
+                hourlyRate: rate,
+                tip: tip,
+                paymentMethod: payMethod
+            })
+        });
 
         if (!stripe) {
             statusBox.className = 'status-msg ok';
             statusBox.style.display = 'block';
-            statusBox.innerText = 'Reservation Preview Confirmed at ' + coords + '! Add your Stripe keys in Render Environment to process live wallet payments.';
+            statusBox.innerText = 'Reservation Saved to Cloud & Posted to Live P2P Jobs Board at ' + coords + '!';
             return;
         }
 
@@ -915,78 +977,32 @@
         }
     }
 
-    async function startOnboarding() {
-        const statusBox = document.getElementById('onboard-status');
-        statusBox.className = 'status-msg ok';
-        statusBox.style.display = 'block';
-        statusBox.innerText = 'Generating Stripe Express Onboarding Link...';
-
-        const res = await fetch('/api/onboard-sitter', { method: 'POST' });
-        const data = await res.json();
-        if (data.url) {
-            window.location.href = data.url;
-        } else {
-            statusBox.className = 'status-msg err';
-            statusBox.innerText = 'Stripe Connect Notice: ' + (data.error || 'Ensure STRIPE_SECRET_KEY is configured in Render.');
-        }
-    }
-
-    window.addEventListener('load', function() {
-        const canvas = document.getElementById('gmap-canvas');
-        if (canvas) {
-            canvas.addEventListener('mousedown', function(e) {
-                mapState.dragging = true;
-                mapState.movedDuringDrag = false;
-                mapState.dragStartX = e.clientX;
-                mapState.dragStartY = e.clientY;
-            });
-
-            window.addEventListener('mousemove', function(e) {
-                if (!mapState.dragging) return;
-                const dx = e.clientX - mapState.dragStartX;
-                const dy = e.clientY - mapState.dragStartY;
-                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-                    mapState.movedDuringDrag = true;
-                    const centerPx = latLngToWorldPixel(mapState.centerLat, mapState.centerLng, mapState.zoom);
-                    const newCenter = worldPixelToLatLng(centerPx.x - dx, centerPx.y - dy, mapState.zoom);
-                    mapState.centerLat = newCenter.lat;
-                    mapState.centerLng = newCenter.lng;
-                    mapState.dragStartX = e.clientX;
-                    mapState.dragStartY = e.clientY;
-                    renderRealMap();
-                }
-            });
-
-            window.addEventListener('mouseup', function(e) {
-                if (mapState.dragging && !mapState.movedDuringDrag) {
-                    const rect = canvas.getBoundingClientRect();
-                    const clickX = (e.clientX - rect.left) * (canvas.width / rect.width);
-                    const clickY = (e.clientY - rect.top) * (canvas.height / rect.height);
-                    if (clickY > 56 && clickY < canvas.height - 25) {
-                        const centerPx = latLngToWorldPixel(mapState.centerLat, mapState.centerLng, mapState.zoom);
-                        const worldX = centerPx.x - canvas.width / 2 + clickX;
-                        const worldY = centerPx.y - canvas.height / 2 + clickY;
-                        const clickedLatLng = worldPixelToLatLng(worldX, worldY, mapState.zoom);
-                        mapState.pinLat = clickedLatLng.lat;
-                        mapState.pinLng = clickedLatLng.lng;
-                        document.getElementById('lat-input').value = clickedLatLng.lat.toFixed(5);
-                        document.getElementById('lng-input').value = clickedLatLng.lng.toFixed(5);
-                        renderRealMap();
-                        reverseLookupName(clickedLatLng.lat, clickedLatLng.lng);
-                    }
-                }
-                mapState.dragging = false;
-            });
-
-            canvas.addEventListener('wheel', function(e) {
-                e.preventDefault();
-                changeZoom(e.deltaY < 0 ? 1 : -1);
-            }, { passive: false });
-
-            renderRealMap();
-        }
-    });
-</script>
-
-</body>
-</html>
+    async function loadJobs() {
+        const list = document.getElementById('jobs-list');
+        try {
+            const res = await fetch('/api/bookings');
+            const data = await res.json();
+            if (!data.bookings || data.bookings.length === 0) {
+                list.innerHTML = '<p style="color: var(--muted); font-size: 13px;">No open queue reservations yet. Submit a test booking on the Client tab to see it appear here live!</p>';
+                return;
+            }
+            list.innerHTML = '';
+            data.bookings.forEach(job => {
+                const sitterTakeHome = (job.hours * job.hourly_rate * 0.80 + (job.tip || 0)).toFixed(2);
+                const isPending = job.status === 'pending';
+                const card = document.createElement('div');
+                card.className = 'job-card';
+                card.innerHTML = `
+                    <div>
+                        <div style="font-weight:800; font-size:15px; color:#0F172A;">${job.venue} &bull; <span style="color:#059669;">Earn $${sitterTakeHome}</span></div>
+                        <div style="font-size:12px; color:#475569;">${job.location_details || ''} &bull; ${job.coords}</div>
+                        <div style="font-size:12px; color:#475569; margin-top:4px;">${job.hours} hrs @ $${job.hourly_rate}/hr + $${job.tip || 0} tip</div>
+                    </div>
+                    <div>
+                        ${isPending
+                            ? `<button type="button" class="action-btn btn-blue" style="padding:10px 16px; font-size:11px;" onclick="claimJob(\${job.id})">Accept Job</button>`
+                            : `<span class="job-badge claimed">\${job.status}</span>`
+                        }
+                    </div>
+                `;
+                list
