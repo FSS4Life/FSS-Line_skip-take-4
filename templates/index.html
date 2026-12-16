@@ -505,7 +505,7 @@
 
                 <div class="grid-3">
                     <div>
-                        <label>Hourly Rate (\$/hr)</label>
+                        <label>Hourly Rate ($/hr)</label>
                         <input type="number" id="rate-input" step="1" min="20" value="40" oninput="calcTotal()" required>
                     </div>
                     <div>
@@ -513,7 +513,7 @@
                         <input type="number" id="hours-input" step="0.5" min="0.5" value="1.5" oninput="calcTotal()" required>
                     </div>
                     <div>
-                        <label>Concierge Tip (\$)</label>
+                        <label>Concierge Tip ($)</label>
                         <input type="number" id="tip-input" step="1" min="0" value="10" oninput="calcTotal()" required>
                     </div>
                 </div>
@@ -525,15 +525,15 @@
                     </div>
                     <div class="ledger-row">
                         <span>Concierge Tip (100% to Sitter):</span>
-                        <span id="tip-display">\$10.00</span>
+                        <span id="tip-display">$10.00</span>
                     </div>
                     <div class="ledger-row">
                         <span>FSS Platform Fee (20% of Service):</span>
-                        <span id="fee-display" style="color: var(--crimson);">\$12.00</span>
+                        <span id="fee-display" style="color: var(--crimson);">$12.00</span>
                     </div>
                     <div class="ledger-row total">
                         <span>Total Authorization:</span>
-                        <span id="total-display">\$70.00</span>
+                        <span id="total-display">$70.00</span>
                     </div>
                 </div>
 
@@ -659,10 +659,10 @@
         const sub = rate * hrs;
         const fee = sub * 0.20;
         const total = sub + tip;
-        document.getElementById('subtotal-display').innerText = '\$' + sub.toFixed(2);
-        document.getElementById('tip-display').innerText = '\$' + tip.toFixed(2);
-        document.getElementById('fee-display').innerText = '\$' + fee.toFixed(2);
-        document.getElementById('total-display').innerText = '\$' + total.toFixed(2);
+        document.getElementById('subtotal-display').innerText = '$' + sub.toFixed(2);
+        document.getElementById('tip-display').innerText = '$' + tip.toFixed(2);
+        document.getElementById('fee-display').innerText = '$' + fee.toFixed(2);
+        document.getElementById('total-display').innerText = '$' + total.toFixed(2);
     }
 
     const tileCache = {};
@@ -892,7 +892,7 @@
             const data = await res.json();
             replyBox.innerText = data.reply || 'FSS Concierge is ready to assist.';
         } catch (err) {
-            replyBox.innerText = 'FSS Concierge: Recommended rate is \$40/hr for standard venues and \$60/hr for VIP lines.';
+            replyBox.innerText = 'FSS Concierge: Recommended rate is $40/hr for standard venues and $60/hr for VIP lines.';
         } finally {
             btn.disabled = false;
         }
@@ -992,17 +992,112 @@
                 const isPending = job.status === 'pending';
                 const card = document.createElement('div');
                 card.className = 'job-card';
-                card.innerHTML = `
-                    <div>
-                        <div style="font-weight:800; font-size:15px; color:#0F172A;">${job.venue} &bull; <span style="color:#059669;">Earn $${sitterTakeHome}</span></div>
-                        <div style="font-size:12px; color:#475569;">${job.location_details || ''} &bull; ${job.coords}</div>
-                        <div style="font-size:12px; color:#475569; margin-top:4px;">${job.hours} hrs @ $${job.hourly_rate}/hr + $${job.tip || 0} tip</div>
-                    </div>
-                    <div>
-                        ${isPending
-                            ? `<button type="button" class="action-btn btn-blue" style="padding:10px 16px; font-size:11px;" onclick="claimJob(\${job.id})">Accept Job</button>`
-                            : `<span class="job-badge claimed">\${job.status}</span>`
-                        }
-                    </div>
-                `;
-                list
+                const btnHtml = isPending
+                    ? '<button type="button" class="action-btn btn-blue" style="padding:10px 16px; font-size:11px;" onclick="claimJob(' + job.id + ')">Accept Job</button>'
+                    : '<span class="job-badge claimed">' + job.status + '</span>';
+                card.innerHTML =
+                    '<div>' +
+                        '<div style="font-weight:800; font-size:15px; color:#0F172A;">' + job.venue + ' &bull; <span style="color:#059669;">Earn $' + sitterTakeHome + '</span></div>' +
+                        '<div style="font-size:12px; color:#475569;">' + (job.location_details || '') + ' &bull; ' + job.coords + '</div>' +
+                        '<div style="font-size:12px; color:#475569; margin-top:4px;">' + job.hours + ' hrs @ $' + job.hourly_rate + '/hr + $' + (job.tip || 0) + ' tip</div>' +
+                    '</div>' +
+                    '<div>' + btnHtml + '</div>';
+                list.appendChild(card);
+            });
+        } catch (e) {
+            list.innerHTML = '<p style="color: var(--muted); font-size: 13px;">Unable to load jobs right now.</p>';
+        }
+    }
+
+    async function claimJob(id) {
+        const sitterName = document.getElementById('sitter-name-input').value.trim() || 'FSS Representative';
+        const res = await fetch('/api/bookings/' + id + '/accept', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sitterName })
+        });
+        if (res.ok) {
+            loadJobs();
+        }
+    }
+
+    async function startOnboarding() {
+        const statusBox = document.getElementById('onboard-status');
+        const accessCode = document.getElementById('invite-code-input').value.trim();
+        statusBox.className = 'status-msg ok';
+        statusBox.style.display = 'block';
+        statusBox.innerText = 'Verifying Partner Code & Generating Stripe Link...';
+
+        const res = await fetch('/api/onboard-sitter', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accessCode })
+        });
+        const data = await res.json();
+        if (data.url) {
+            window.location.href = data.url;
+        } else {
+            statusBox.className = 'status-msg err';
+            statusBox.innerText = 'Notice: ' + (data.error || 'Ensure STRIPE_SECRET_KEY is configured in Render.');
+        }
+    }
+
+    window.addEventListener('load', function() {
+        const canvas = document.getElementById('gmap-canvas');
+        if (canvas) {
+            canvas.addEventListener('mousedown', function(e) {
+                mapState.dragging = true;
+                mapState.movedDuringDrag = false;
+                mapState.dragStartX = e.clientX;
+                mapState.dragStartY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', function(e) {
+                if (!mapState.dragging) return;
+                const dx = e.clientX - mapState.dragStartX;
+                const dy = e.clientY - mapState.dragStartY;
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+                    mapState.movedDuringDrag = true;
+                    const centerPx = latLngToWorldPixel(mapState.centerLat, mapState.centerLng, mapState.zoom);
+                    const newCenter = worldPixelToLatLng(centerPx.x - dx, centerPx.y - dy, mapState.zoom);
+                    mapState.centerLat = newCenter.lat;
+                    mapState.centerLng = newCenter.lng;
+                    mapState.dragStartX = e.clientX;
+                    mapState.dragStartY = e.clientY;
+                    renderRealMap();
+                }
+            });
+
+            window.addEventListener('mouseup', function(e) {
+                if (mapState.dragging && !mapState.movedDuringDrag) {
+                    const rect = canvas.getBoundingClientRect();
+                    const clickX = (e.clientX - rect.left) * (canvas.width / rect.width);
+                    const clickY = (e.clientY - rect.top) * (canvas.height / rect.height);
+                    if (clickY > 56 && clickY < canvas.height - 25) {
+                        const centerPx = latLngToWorldPixel(mapState.centerLat, mapState.centerLng, mapState.zoom);
+                        const worldX = centerPx.x - canvas.width / 2 + clickX;
+                        const worldY = centerPx.y - canvas.height / 2 + clickY;
+                        const clickedLatLng = worldPixelToLatLng(worldX, worldY, mapState.zoom);
+                        mapState.pinLat = clickedLatLng.lat;
+                        mapState.pinLng = clickedLatLng.lng;
+                        document.getElementById('lat-input').value = clickedLatLng.lat.toFixed(5);
+                        document.getElementById('lng-input').value = clickedLatLng.lng.toFixed(5);
+                        renderRealMap();
+                        reverseLookupName(clickedLatLng.lat, clickedLatLng.lng);
+                    }
+                }
+                mapState.dragging = false;
+            });
+
+            canvas.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                changeZoom(e.deltaY < 0 ? 1 : -1);
+            }, { passive: false });
+
+            renderRealMap();
+        }
+    });
+</script>
+
+</body>
+</html>
