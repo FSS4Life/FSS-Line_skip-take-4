@@ -17,13 +17,12 @@ stripe.api_key = os.environ.get("STRIPE_SECRET_KEY")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "pk_test_replace_with_your_key")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
-DATABASE_URL = os.environ.get("DATABASE_URL")
+DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
 SITTER_ACCESS_CODE = os.environ.get("SITTER_ACCESS_CODE", "FSS2026")
 
 is_vertex_key = bool(GEMINI_API_KEY and GEMINI_API_KEY.startswith("AQ."))
 client = genai.Client(api_key=GEMINI_API_KEY, vertexai=is_vertex_key) if GEMINI_API_KEY else None
 
-# Built-in IP Rate Limiter (Application Firewall)
 RATE_LIMIT_LOG = defaultdict(list)
 
 def is_rate_limited(bucket, max_requests, window_seconds):
@@ -41,11 +40,38 @@ def clean_text(value, max_len=300):
         return ""
     return re.sub(r"<[^>]*?>", "", value).strip()[:max_len]
 
-def save_booking_to_cloud(booking):
+def get_db_connection():
     if not DATABASE_URL:
-        return False
+        raise ValueError("DATABASE_URL is missing in Render Environment Variables.")
+    conn = psycopg2.connect(DATABASE_URL, sslmode="require", connect_timeout=8)
+    cur = conn.cursor()
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS bookings (
+            id SERIAL PRIMARY KEY,
+            client_name TEXT NOT NULL,
+            client_phone TEXT,
+            appearance TEXT,
+            venue TEXT NOT NULL,
+            location_details TEXT,
+            coords TEXT,
+            hours FLOAT NOT NULL,
+            hourly_rate FLOAT NOT NULL,
+            tip FLOAT DEFAULT 0,
+            total_paid FLOAT NOT NULL,
+            payment_method TEXT,
+            status TEXT DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT NOW()
+        );
+        """
+    )
+    conn.commit()
+    cur.close()
+    return conn
+
+def save_booking_to_cloud(booking):
     try:
-        conn = psycopg2.connect(DATABASE_URL, sslmode="require")
+        conn = get_db_connection()
         cur = conn.cursor()
         cur.execute(
             """
@@ -53,6 +79,7 @@ def save_booking_to_cloud(booking):
                 client_name, client_phone, appearance, venue, location_details,
                 coords, hours, hourly_rate, tip, total_paid, payment_method, status
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
             """,
             (
                 booking["client_name"],
@@ -69,13 +96,13 @@ def save_booking_to_cloud(booking):
                 booking["status"],
             ),
         )
+        new_id = cur.fetchone()[0]
         conn.commit()
         cur.close()
         conn.close()
-        return True
+        return True, new_id, None
     except Exception as e:
-        print("Database save notice:", e)
-        return False
+        return False, None, str(e)
 
 @app.after_request
 def add_security_headers(response):
@@ -84,6 +111,7 @@ def add_security_headers(response):
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(self), microphone=(), camera=()"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 @app.route("/")
@@ -161,7 +189,7 @@ def smart_concierge_brain(user_message, history=None):
     if any(w in q for w in ["sitter", "work", "earn", "job", "onboard", "become", "payout", "make money"]):
         return (
             "Representatives keep 80% of the hourly rate plus 100% of client tips. Click the 'Live P2P Jobs & Payouts' "
-            "tab above to view exact job payouts, claim open requests, or connect Stripe Express."
+            "tab above to view exact job payouts, claim open requests with your Partner Invite Code, or connect Stripe Express."
         )
 
     if any(w in q for w in ["fee", "commission", "cut", "20%", "split"]):
@@ -252,22 +280,30 @@ def fss_chat():
 @app.route("/api/bookings", methods=["GET", "POST"])
 def manage_bookings():
     if request.method == "POST":
-        if is_rate_limited("booking_save", max_requests=10, window_seconds=3600):
+        if is_rate_limited("booking_save", max_requests=20, window_seconds=3600):
             return jsonify({"error": "Security Firewall: Too many booking attempts."}), 429
 
         data = request.get_json(silent=True) or {}
-        hours = float(data.get("hours", 1))
-        hourly_rate = float(data.get("hourlyRate", 40.0))
-        tip = max(0.0, float(data.get("tip", 0.0)))
+        try:
+            hours = float(data.get("hours", 1))
+            hourly_rate = float(data.get("hourlyRate", 40.0))
+            tip = max(0.0, float(data.get("tip", 0.0)))
+        except (ValueError, TypeError):
+            return jsonify({"error": "Invalid numeric values."}), 400
 
-        if hours < 0.5 or hours > 24 or hourly_rate < 20.0 or hourly_rate > 1000.0:
-            return jsonify({"error": "Invalid rate or duration."}), 400
+        if hours < 0.5 or hours > 24 or hourly_rate < 20.0 or hourly_rate > 1000.0 or tip > 2000.0:
+            return jsonify({"error": "Security Firewall: Rate, tip, or duration out of allowed range."}), 400
+
+        venue = clean_text(data.get("venue", ""), 120)
+        client_name = clean_text(data.get("clientName", ""), 100)
+        if not venue or not client_name:
+            return jsonify({"error": "Client name and venue are required."}), 400
 
         booking = {
-            "client_name": clean_text(data.get("clientName", "Guest"), 100),
+            "client_name": client_name,
             "client_phone": clean_text(data.get("clientPhone", ""), 40),
             "appearance": clean_text(data.get("appearance", ""), 200),
-            "venue": clean_text(data.get("venue", "Venue"), 120),
+            "venue": venue,
             "location_details": clean_text(data.get("locationDetails", ""), 200),
             "coords": clean_text(data.get("coords", ""), 120),
             "hours": hours,
@@ -277,30 +313,39 @@ def manage_bookings():
             "payment_method": clean_text(data.get("paymentMethod", "Wallet"), 40),
             "status": "pending",
         }
-        saved = save_booking_to_cloud(booking)
-        return jsonify({"saved": saved, "booking": booking})
+        saved, new_id, db_err = save_booking_to_cloud(booking)
+        return jsonify({"saved": saved, "id": new_id, "dbError": db_err, "booking": booking})
 
-    if not DATABASE_URL:
-        return jsonify({"bookings": []})
+    if is_rate_limited("booking_list", max_requests=60, window_seconds=60):
+        return jsonify({"error": "Security Firewall: Too many refresh requests."}), 429
+
     try:
-        conn = psycopg2.connect(DATABASE_URL, sslmode="require")
+        conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         cur.execute("SELECT id, venue, location_details, coords, hours, hourly_rate, tip, total_paid, status, created_at FROM bookings ORDER BY created_at DESC LIMIT 20")
         rows = cur.fetchall()
         cur.close()
         conn.close()
-        return jsonify({"bookings": rows})
-    except Exception:
-        return jsonify({"bookings": []})
+        return jsonify({"bookings": rows, "dbConnected": True})
+    except Exception as e:
+        return jsonify({"bookings": [], "dbConnected": False, "dbError": str(e)})
 
 @app.route("/api/bookings/<int:booking_id>/accept", methods=["POST"])
 def accept_booking(booking_id):
-    if not DATABASE_URL:
-        return jsonify({"error": "Database not connected."}), 400
+    if is_rate_limited("job_claim", max_requests=10, window_seconds=3600):
+        return jsonify({"error": "Security Firewall: Too many job claim attempts. Try again later."}), 429
+
+    data = request.get_json(silent=True) or {}
+    access_code = clean_text(data.get("accessCode", ""), 64)
+    if SITTER_ACCESS_CODE and access_code != SITTER_ACCESS_CODE:
+        return jsonify({"error": "Security Firewall: Valid Partner Invite Code required to claim jobs."}), 403
+
+    sitter_name = clean_text(data.get("sitterName", ""), 80)
+    if len(sitter_name) < 2:
+        return jsonify({"error": "Please enter your representative name before claiming a job."}), 400
+
     try:
-        data = request.get_json(silent=True) or {}
-        sitter_name = clean_text(data.get("sitterName", "Verified FSS Rep"), 80)
-        conn = psycopg2.connect(DATABASE_URL, sslmode="require")
+        conn = get_db_connection()
         cur = conn.cursor()
         cur.execute(
             "UPDATE bookings SET status = %s WHERE id = %s AND status = 'pending'",
@@ -311,7 +356,7 @@ def accept_booking(booking_id):
         cur.close()
         conn.close()
         if updated == 0:
-            return jsonify({"error": "Job already claimed by another representative."}), 409
+            return jsonify({"error": "Job already claimed or not yet synced to cloud."}), 409
         return jsonify({"accepted": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 400
