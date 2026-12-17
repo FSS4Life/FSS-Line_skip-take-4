@@ -36,7 +36,7 @@ def is_rate_limited(bucket, max_requests, window_seconds):
     RATE_LIMIT_LOG[key].append(now)
     return False
 
-def clean_text(value, max_len=200):
+def clean_text(value, max_len=300):
     if not isinstance(value, str):
         return ""
     return re.sub(r"<[^>]*?>", "", value).strip()[:max_len]
@@ -77,7 +77,6 @@ def save_booking_to_cloud(booking):
         print("Database save notice:", e)
         return False
 
-# Global HTTP Security Headers (Anti-Clickjacking & Anti-XSS)
 @app.after_request
 def add_security_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -91,91 +90,137 @@ def add_security_headers(response):
 def home():
     return render_template("index.html", stripe_pub_key=STRIPE_PUBLISHABLE_KEY)
 
-def smart_concierge_brain(user_message):
+def smart_concierge_brain(user_message, history=None):
     q = user_message.lower().strip()
+    hours_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:hr|hour)", q)
+    extracted_hours = float(hours_match.group(1)) if hours_match else None
 
-    if any(w in q for w in ["now", "right away", "asap", "book", "reserve", "today", "tonight", "schedule"]):
+    if any(w in q for w in ["hi", "hello", "hey", "yo", "sup", "good morning", "good evening"]):
         return (
-            "Yes, you can book immediately! Fill out your name, venue, hourly rate, and drop a pin on the map below, "
-            "then click 'Proceed to Express Checkout' to dispatch a representative right away."
+            "Welcome to Skip-Line By FSS! I'm your private queue concierge. Ask me about rates, tipping, "
+            "international locations, or how to book a representative right now."
         )
+
+    if any(w in q for w in ["about", "founder", "story", "created", "built", "fateh", "sandhu", "who made", "who owns"]):
+        return (
+            "Skip-Line By FSS was founded in 2026 in Metro Detroit by Fateh Singh Sandhu to help people skip long lines "
+            "and reclaim their time—expanding from Michigan to major cities worldwide. Check the 'About Us' tab for the full story!"
+        )
+
+    if any(w in q for w in ["international", "world", "global", "country", "london", "paris", "tokyo", "canada", "abroad", "outside"]):
+        return (
+            "Yes! Skip-Line By FSS supports international locations worldwide. Search any city, venue, or address across "
+            "North America, Europe, Asia, or anywhere on the map below to pin your exact queue spot."
+        )
+
     if any(w in q for w in ["tip", "gratuity", "extra"]):
+        if extracted_hours:
+            low_tip = max(5, int(round(extracted_hours * 7)))
+            high_tip = max(12, int(round(extracted_hours * 12)))
+            return (
+                f"For a {extracted_hours:g}-hour wait, we recommend a ${low_tip}–${high_tip} tip. "
+                "100% of your tip goes directly to your representative, and higher tips help your job get accepted faster."
+            )
         return (
-            "For a 1-hour queue, a $5 to $15 tip is customary (100% of your tip goes directly to your representative). "
-            "For VIP drops, bad weather, or multi-hour waits, $15–$25+ is appreciated."
+            "For a standard 1–2 hour wait, a $10–$20 tip is customary (100% goes straight to your representative). "
+            "For overnight drops, cold weather, or VIP club lines, $25+ helps lock in top-rated reps right away."
         )
-    if any(w in q for w in ["cancel", "refund", "faster", "short", "early", "late"]):
+
+    if extracted_hours and any(w in q for w in ["cost", "price", "much", "total", "estimate", "quote", "rate", "pay"]):
+        std_total = extracted_hours * 40
+        vip_total = extracted_hours * 60
         return (
-            "If a line moves faster than expected, your representative will alert you early for a smooth handoff. "
-            "Cancellations made before a representative arrives at the queue receive a full refund."
+            f"For {extracted_hours:g} hour(s): at our standard $40/hr rate, your subtotal is ${std_total:.2f}; "
+            f"for high-demand VIP or concert lines at $60/hr, it's ${vip_total:.2f} (plus any optional tip)."
         )
-    if any(w in q for w in ["safe", "trust", "verify", "who stands", "identify", "find"]):
+
+    if any(w in q for w in ["detroit", "birmingham", "royal oak", "rochester", "somerset", "michigan"]):
         return (
-            "Your attire description and exact pinned coordinates are shared only with your assigned representative so they can "
-            "recognize you immediately for a discreet, seamless handoff at the front of the line."
+            "We have strong coverage across Metro Detroit—including Downtown Detroit, Somerset Collection in Troy, Birmingham, "
+            "Royal Oak, and Rochester Hills. Use the quick-jump buttons on the map below to pin your exact entrance!"
         )
-    if any(w in q for w in ["sitter", "work", "earn", "job", "onboard", "become", "payout"]):
+
+    if any(w in q for w in ["now", "right away", "asap", "book", "reserve", "today", "tonight", "schedule", "fast"]):
         return (
-            "Representatives earn 80% of the hourly rate plus 100% of client tips. Click the 'Live P2P Jobs & Sitter Payout' tab at the top "
-            "to claim open queue requests or connect your Stripe payout account."
+            "Yes—instant on-demand booking is live right now! Fill out your venue, drop a pin on the map below, "
+            "and click 'Proceed to Express Checkout' to post your request immediately."
         )
+
+    if any(w in q for w in ["cancel", "refund", "faster", "short", "early", "late", "what if"]):
+        return (
+            "If the line moves faster than expected, your representative messages you early so you walk straight in. "
+            "Any reservation canceled before your representative arrives at the queue receives a full refund."
+        )
+
+    if any(w in q for w in ["safe", "trust", "verify", "who stands", "identify", "find", "handoff"]):
+        return (
+            "Your attire description and GPS pin are shared privately with your assigned representative so they spot you "
+            "immediately and step aside smoothly right as you reach the entrance."
+        )
+
+    if any(w in q for w in ["sitter", "work", "earn", "job", "onboard", "become", "payout", "make money"]):
+        return (
+            "Representatives keep 80% of the hourly rate plus 100% of client tips. Click the 'Live P2P Jobs & Payouts' "
+            "tab above to view exact job payouts, claim open requests, or connect Stripe Express."
+        )
+
     if any(w in q for w in ["fee", "commission", "cut", "20%", "split"]):
         return (
-            "Skip-Line By FSS retains a 20% platform service commission on the hourly rate, while 80% of the hourly rate "
-            "and 100% of tips go straight to the representative."
+            "Skip-Line By FSS retains a 20% platform service commission on the hourly subtotal—while 80% of the hourly rate "
+            "and 100% of tips go directly to your representative."
         )
+
     if any(w in q for w in ["pay", "apple", "google", "venmo", "cash app", "card", "wallet"]):
         return (
-            "We support Apple Pay, Google Pay, Cash App, Venmo, and all major credit or debit cards during Express Checkout."
+            "Checkout supports Apple Pay, Google Pay, Cash App, Venmo, and all major credit or debit cards."
         )
-    if any(w in q for w in ["rate", "price", "cost", "charge", "much", "hour"]):
+
+    if any(w in q for w in ["rate", "price", "cost", "charge", "much", "hour", "recommend"]):
         return (
-            "Standard restaurant, retail, or coffee queues typically run $35–$45/hr. High-demand club, concert, or sneaker/VIP lines "
-            "usually run $55–$75/hr to secure immediate priority dispatch."
-        )
-    if any(w in q for w in ["name", "who are you", "what is this", "fss"]):
-        return (
-            "Welcome to Skip-Line By FSS — your bespoke on-demand queue concierge. We dispatch verified representatives to hold "
-            "your spot in line anywhere so you never waste time waiting."
-        )
-    if any(w in q for w in ["how", "work", "map", "pin"]):
-        return (
-            "1) Enter your details and attire. 2) Search any address or drop a pin on the map. 3) Select your rate, tip, and wallet "
-            "to dispatch your representative—they will notify you right before reaching the front."
+            "We recommend $35–$45/hr for restaurant, brunch, or retail queues, and $55–$75/hr for high-demand concerts, "
+            "nightclubs, or limited product drops."
         )
 
     return (
-        "At Skip-Line By FSS, you can book on-demand right now starting at $20+/hr—just enter your venue, "
-        "drop a pin on the map below, and choose Apple Pay, Google Pay, Cash App, or Venmo to get started."
+        "I can help you estimate wait costs, suggest tips, or plan an international or local handoff! Try asking "
+        "'How much for a 2.5 hour line?' or 'Who founded Skip-Line By FSS?'"
     )
 
 @app.route("/api/fss-chat", methods=["POST"])
 def fss_chat():
-    if is_rate_limited("chat", max_requests=10, window_seconds=60):
+    if is_rate_limited("chat", max_requests=15, window_seconds=60):
         return jsonify({"reply": "Security Firewall: Too many messages sent. Please wait 60 seconds and try again."}), 429
 
     data = request.get_json(silent=True) or {}
-    user_message = clean_text(data.get("message", ""), max_len=300)
+    user_message = clean_text(data.get("message", ""), max_len=350)
+    history = data.get("history", [])
     if not user_message:
         return jsonify({"reply": "How may Skip-Line By FSS assist with your queue reservation today?"})
 
     system_prompt = (
-        "You are FSS, a luxury personal queue concierge for 'Skip-Line By FSS'. "
-        "Customers hire representatives to stand in line for them ($20-$75/hr; 20% platform fee, 80% + 100% tips to sitter; "
-        "accepts Apple Pay, Google Pay, Cash App, Venmo; instant booking available). "
-        "Answer the user's specific question directly, warmly, and concisely in 1-3 sentences."
+        "You are FSS, an elite personal queue concierge for 'Skip-Line By FSS', founded in 2026 in Metro Detroit by "
+        "Fateh Singh Sandhu and operating internationally. Clients hire local representatives to stand in line ($20-$75/hr; "
+        "20% platform fee, 80% hourly + 100% tips go to sitter; accepts Apple Pay, Google Pay, Cash App, Venmo). "
+        "Give specific, practical, concise answers (2-3 sentences max) tailored to the user's exact question."
     )
+
+    messages = [{"role": "system", "content": system_prompt}]
+    if isinstance(history, list):
+        for turn in history[-6:]:
+            role = turn.get("role")
+            text = clean_text(turn.get("content", ""), max_len=300)
+            if role in ("user", "assistant") and text:
+                messages.append({"role": role, "content": text})
+    messages.append({"role": "user", "content": user_message})
 
     if GROQ_API_KEY:
         try:
             groq_host = ".".join(["api", "groq", "com"])
             req_body = json.dumps({
                 "model": "llama-3.1-8b-instant",
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_message}
-                ],
-                "max_tokens": 180
+                "messages": messages,
+                "max_tokens": 220,
+                "temperature": 0.6
             }).encode("utf-8")
             req = urllib.request.Request(
                 f"https://{groq_host}/openai/v1/chat/completions",
@@ -193,15 +238,16 @@ def fss_chat():
 
     if client:
         try:
+            convo_text = "\n".join([f"{m['role'].upper()}: {m['content']}" for m in messages])
             response = client.models.generate_content(
                 model="gemini-2.5-flash",
-                contents=f"{system_prompt}\n\nUser question: {user_message}",
+                contents=convo_text,
             )
             return jsonify({"reply": response.text})
         except Exception:
             pass
 
-    return jsonify({"reply": smart_concierge_brain(user_message)})
+    return jsonify({"reply": smart_concierge_brain(user_message, history)})
 
 @app.route("/api/bookings", methods=["GET", "POST"])
 def manage_bookings():
