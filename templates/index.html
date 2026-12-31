@@ -903,7 +903,7 @@
     }
 
     // =========================================================================
-    // INTERACTIVE MAP WITH REAL OSM TILES + CLICK/DRAG PINNING
+    // INTERACTIVE MAP WITH REAL OSM TILES + CLICK-TO-DROP PIN
     // =========================================================================
     let mapLat = 42.6584;
     let mapLng = -83.1499;
@@ -1277,4 +1277,14 @@
         document.getElementById("mission-info").innerHTML = `
             <div class="ledger-row"><span>Active Job:</span><span>#${bookingId} &mdash; ${escapeHtml(venue)}</span></div>
             ${jobDetails ? `
-                <div class="ledger-row"><span>Client Name &amp; Phone:</span><span>${escapeHtml(jobDetails.client_name)} (${escapeHtml(
+                <div class="ledger-row"><span>Client Name &amp; Phone:</span><span>${escapeHtml(jobDetails.client_name)} (${escapeHtml(jobDetails.client_phone)})</span></div>
+                <div class="ledger-row"><span>Client Attire:</span><span>${escapeHtml(jobDetails.appearance)}</span></div>
+            ` : ""}
+        `;
+        box.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function pushSitterUpdate(stage) {
+        if (!activeMissionJobId) return;
+        const accessCode = document.getElementById("sitter-code-input").value.trim();
+        const handoffPin
