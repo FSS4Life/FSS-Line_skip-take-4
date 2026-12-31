@@ -2,6 +2,7 @@ import os
 import re
 import time
 import json
+import random
 import urllib.request
 from collections import defaultdict
 import psycopg2
@@ -19,16 +20,25 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
 SITTER_ACCESS_CODE = os.environ.get("SITTER_ACCESS_CODE", "FSS2026")
+ADMIN_ACCESS_CODE = os.environ.get("ADMIN_ACCESS_CODE", "FSSADMIN2026")
+REQUIRE_VERIFIED_STRIPE = os.environ.get("REQUIRE_VERIFIED_STRIPE", "false").lower() == "true"
 
 is_vertex_key = bool(GEMINI_API_KEY and GEMINI_API_KEY.startswith("AQ."))
 client = genai.Client(api_key=GEMINI_API_KEY, vertexai=is_vertex_key) if GEMINI_API_KEY else None
 
 RATE_LIMIT_LOG = defaultdict(list)
+_DB_INITIALIZED = False
 
 def is_rate_limited(bucket, max_requests, window_seconds):
     ip = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
     key = f"{bucket}:{ip}"
     now = time.time()
+
+    if len(RATE_LIMIT_LOG) > 2000:
+        stale_keys = [k for k, v in RATE_LIMIT_LOG.items() if not v or now - v[-1] > 3600]
+        for k in stale_keys:
+            del RATE_LIMIT_LOG[k]
+
     RATE_LIMIT_LOG[key] = [t for t in RATE_LIMIT_LOG[key] if now - t < window_seconds]
     if len(RATE_LIMIT_LOG[key]) >= max_requests:
         return True
@@ -41,32 +51,52 @@ def clean_text(value, max_len=300):
     return re.sub(r"<[^>]*?>", "", value).strip()[:max_len]
 
 def get_db_connection():
+    global _DB_INITIALIZED
     if not DATABASE_URL:
         raise ValueError("DATABASE_URL is missing in Render Environment Variables.")
     conn = psycopg2.connect(DATABASE_URL, sslmode="require", connect_timeout=8)
-    cur = conn.cursor()
-    cur.execute(
-        """
-        CREATE TABLE IF NOT EXISTS bookings (
-            id SERIAL PRIMARY KEY,
-            client_name TEXT NOT NULL,
-            client_phone TEXT,
-            appearance TEXT,
-            venue TEXT NOT NULL,
-            location_details TEXT,
-            coords TEXT,
-            hours FLOAT NOT NULL,
-            hourly_rate FLOAT NOT NULL,
-            tip FLOAT DEFAULT 0,
-            total_paid FLOAT NOT NULL,
-            payment_method TEXT,
-            status TEXT DEFAULT 'pending',
-            created_at TIMESTAMP DEFAULT NOW()
-        );
-        """
-    )
-    conn.commit()
-    cur.close()
+    if not _DB_INITIALIZED:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bookings (
+                id SERIAL PRIMARY KEY,
+                client_name TEXT NOT NULL,
+                client_phone TEXT,
+                appearance TEXT,
+                venue TEXT NOT NULL,
+                location_details TEXT,
+                coords TEXT,
+                hours FLOAT NOT NULL,
+                hourly_rate FLOAT NOT NULL,
+                tip FLOAT DEFAULT 0,
+                total_paid FLOAT NOT NULL,
+                payment_method TEXT,
+                payment_intent_id TEXT UNIQUE,
+                handoff_pin TEXT,
+                sitter_name TEXT,
+                sitter_stripe_id TEXT,
+                sitter_coords TEXT,
+                queue_stage TEXT DEFAULT 'waiting_for_sitter',
+                status TEXT DEFAULT 'pending',
+                created_at TIMESTAMP DEFAULT NOW()
+            );
+            """
+        )
+        # Safe migrations for existing Render databases
+        migrations = [
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_intent_id TEXT UNIQUE;",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handoff_pin TEXT;",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS sitter_name TEXT;",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS sitter_stripe_id TEXT;",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS sitter_coords TEXT;",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS queue_stage TEXT DEFAULT 'waiting_for_sitter';"
+        ]
+        for sql in migrations:
+            cur.execute(sql)
+        conn.commit()
+        cur.close()
+        _DB_INITIALIZED = True
     return conn
 
 def save_booking_to_cloud(booking):
@@ -77,8 +107,9 @@ def save_booking_to_cloud(booking):
             """
             INSERT INTO bookings (
                 client_name, client_phone, appearance, venue, location_details,
-                coords, hours, hourly_rate, tip, total_paid, payment_method, status
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                coords, hours, hourly_rate, tip, total_paid, payment_method,
+                payment_intent_id, handoff_pin, queue_stage, status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
             (
@@ -93,7 +124,10 @@ def save_booking_to_cloud(booking):
                 booking["tip"],
                 booking["total_paid"],
                 booking["payment_method"],
-                booking["status"],
+                booking.get("payment_intent_id"),
+                booking["handoff_pin"],
+                "waiting_for_sitter",
+                "pending",
             ),
         )
         new_id = cur.fetchone()[0]
@@ -114,6 +148,10 @@ def add_security_headers(response):
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
+@app.route("/health")
+def health_check():
+    return jsonify({"status": "ok", "timestamp": int(time.time())}), 200
+
 @app.route("/")
 def home():
     return render_template("index.html", stripe_pub_key=STRIPE_PUBLISHABLE_KEY)
@@ -126,98 +164,41 @@ def smart_concierge_brain(user_message, history=None):
     if any(w in q for w in ["hi", "hello", "hey", "yo", "sup", "good morning", "good evening"]):
         return (
             "Welcome to Skip-Line By FSS! I'm your private queue concierge. Ask me about rates, tipping, "
-            "international locations, or how to book a representative right now."
+            "live GPS handoffs, or how to book a representative right now."
         )
-
     if any(w in q for w in ["about", "founder", "story", "created", "built", "fateh", "sandhu", "who made", "who owns"]):
         return (
             "Skip-Line By FSS was founded in 2026 in Metro Detroit by Fateh Singh Sandhu to help people skip long lines "
-            "and reclaim their time—expanding from Michigan to major cities worldwide. Check the 'About Us' tab for the full story!"
+            "and reclaim their time—expanding from Michigan to major cities worldwide."
         )
-
-    if any(w in q for w in ["international", "world", "global", "country", "london", "paris", "tokyo", "canada", "abroad", "outside"]):
-        return (
-            "Yes! Skip-Line By FSS supports international locations worldwide. Search any city, venue, or address across "
-            "North America, Europe, Asia, or anywhere on the map below to pin your exact queue spot."
-        )
-
     if any(w in q for w in ["tip", "gratuity", "extra"]):
         if extracted_hours:
             low_tip = max(5, int(round(extracted_hours * 7)))
             high_tip = max(12, int(round(extracted_hours * 12)))
             return (
                 f"For a {extracted_hours:g}-hour wait, we recommend a ${low_tip}–${high_tip} tip. "
-                "100% of your tip goes directly to your representative, and higher tips help your job get accepted faster."
+                "100% of your tip goes directly to your representative."
             )
-        return (
-            "For a standard 1–2 hour wait, a $10–$20 tip is customary (100% goes straight to your representative). "
-            "For overnight drops, cold weather, or VIP club lines, $25+ helps lock in top-rated reps right away."
-        )
-
+        return "For a 1–2 hour wait, a $10–$20 tip is customary (100% goes straight to your representative)."
     if extracted_hours and any(w in q for w in ["cost", "price", "much", "total", "estimate", "quote", "rate", "pay"]):
-        std_total = extracted_hours * 40
-        vip_total = extracted_hours * 60
         return (
-            f"For {extracted_hours:g} hour(s): at our standard $40/hr rate, your subtotal is ${std_total:.2f}; "
-            f"for high-demand VIP or concert lines at $60/hr, it's ${vip_total:.2f} (plus any optional tip)."
+            f"For {extracted_hours:g} hour(s): at our standard $40/hr rate, your subtotal is ${extracted_hours * 40:.2f}; "
+            f"for VIP lines at $60/hr, it's ${extracted_hours * 60:.2f} (plus any optional tip)."
         )
-
-    if any(w in q for w in ["detroit", "birmingham", "royal oak", "rochester", "somerset", "michigan"]):
+    if any(w in q for w in ["cancel", "refund", "pin", "track", "gps"]):
         return (
-            "We have strong coverage across Metro Detroit—including Downtown Detroit, Somerset Collection in Troy, Birmingham, "
-            "Royal Oak, and Rochester Hills. Use the quick-jump buttons on the map below to pin your exact entrance!"
+            "Every booking gets a 4-digit Handoff PIN and live GPS tracking. You can cancel for a full automatic refund "
+            "anytime before your representative marks themselves arrived in line."
         )
-
-    if any(w in q for w in ["now", "right away", "asap", "book", "reserve", "today", "tonight", "schedule", "fast"]):
-        return (
-            "Yes—instant on-demand booking is live right now! Fill out your venue, drop a pin on the map below, "
-            "and click 'Proceed to Express Checkout' to post your request immediately."
-        )
-
-    if any(w in q for w in ["cancel", "refund", "faster", "short", "early", "late", "what if"]):
-        return (
-            "If the line moves faster than expected, your representative messages you early so you walk straight in. "
-            "Any reservation canceled before your representative arrives at the queue receives a full refund."
-        )
-
-    if any(w in q for w in ["safe", "trust", "verify", "who stands", "identify", "find", "handoff"]):
-        return (
-            "Your attire description and GPS pin are shared privately with your assigned representative so they spot you "
-            "immediately and step aside smoothly right as you reach the entrance."
-        )
-
-    if any(w in q for w in ["sitter", "work", "earn", "job", "onboard", "become", "payout", "make money"]):
-        return (
-            "Representatives keep 80% of the hourly rate plus 100% of client tips. Click the 'Live P2P Jobs & Payouts' "
-            "tab above to view exact job payouts, claim open requests with your Partner Invite Code, or connect Stripe Express."
-        )
-
-    if any(w in q for w in ["fee", "commission", "cut", "20%", "split"]):
-        return (
-            "Skip-Line By FSS retains a 20% platform service commission on the hourly subtotal—while 80% of the hourly rate "
-            "and 100% of tips go directly to your representative."
-        )
-
-    if any(w in q for w in ["pay", "apple", "google", "venmo", "cash app", "card", "wallet"]):
-        return (
-            "Checkout supports Apple Pay, Google Pay, Cash App, Venmo, and all major credit or debit cards."
-        )
-
-    if any(w in q for w in ["rate", "price", "cost", "charge", "much", "hour", "recommend"]):
-        return (
-            "We recommend $35–$45/hr for restaurant, brunch, or retail queues, and $55–$75/hr for high-demand concerts, "
-            "nightclubs, or limited product drops."
-        )
-
     return (
-        "I can help you estimate wait costs, suggest tips, or plan an international or local handoff! Try asking "
-        "'How much for a 2.5 hour line?' or 'Who founded Skip-Line By FSS?'"
+        "I can help estimate wait costs, suggest tips, or explain our 4-digit Handoff PIN and live GPS tracking! "
+        "Try asking 'How much for a 2.5 hour line?'"
     )
 
 @app.route("/api/fss-chat", methods=["POST"])
 def fss_chat():
     if is_rate_limited("chat", max_requests=15, window_seconds=60):
-        return jsonify({"reply": "Security Firewall: Too many messages sent. Please wait 60 seconds and try again."}), 429
+        return jsonify({"reply": "Security Firewall: Too many messages sent. Please wait 60 seconds."}), 429
 
     data = request.get_json(silent=True) or {}
     user_message = clean_text(data.get("message", ""), max_len=350)
@@ -227,9 +208,8 @@ def fss_chat():
 
     system_prompt = (
         "You are FSS, an elite personal queue concierge for 'Skip-Line By FSS', founded in 2026 in Metro Detroit by "
-        "Fateh Singh Sandhu and operating internationally. Clients hire local representatives to stand in line ($20-$75/hr; "
-        "20% platform fee, 80% hourly + 100% tips go to sitter; accepts Apple Pay, Google Pay, Cash App, Venmo). "
-        "Give specific, practical, concise answers (2-3 sentences max) tailored to the user's exact question."
+        "Fateh Singh Sandhu. Clients hire local representatives ($20-$75/hr; 20% platform fee, 80% hourly + 100% tips go "
+        "to sitter; includes 4-digit Handoff PIN & live GPS tracking). Keep replies concise (2-3 sentences max)."
     )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -243,7 +223,6 @@ def fss_chat():
 
     if GROQ_API_KEY:
         try:
-            groq_host = ".".join(["api", "groq", "com"])
             req_body = json.dumps({
                 "model": "llama-3.1-8b-instant",
                 "messages": messages,
@@ -251,7 +230,7 @@ def fss_chat():
                 "temperature": 0.6
             }).encode("utf-8")
             req = urllib.request.Request(
-                f"https://{groq_host}/openai/v1/chat/completions",
+                "https://groq.com",
                 data=req_body,
                 headers={
                     "Authorization": f"Bearer {GROQ_API_KEY}",
@@ -267,16 +246,16 @@ def fss_chat():
     if client:
         try:
             convo_text = "\n".join([f"{m['role'].upper()}: {m['content']}" for m in messages])
-            response = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=convo_text,
-            )
+            response = client.models.generate_content(model="gemini-2.5-flash", contents=convo_text)
             return jsonify({"reply": response.text})
         except Exception:
             pass
 
     return jsonify({"reply": smart_concierge_brain(user_message, history)})
 
+# ==============================================================================
+# BOOKINGS, LIVE ORDER TRACKER & AUTO-REFUNDS
+# ==============================================================================
 @app.route("/api/bookings", methods=["GET", "POST"])
 def manage_bookings():
     if request.method == "POST":
@@ -299,6 +278,20 @@ def manage_bookings():
         if not venue or not client_name:
             return jsonify({"error": "Client name and venue are required."}), 400
 
+        total_paid = round(hours * hourly_rate + tip, 2)
+        payment_intent_id = clean_text(data.get("paymentIntentId", ""), 100) or None
+
+        if payment_intent_id and stripe.api_key:
+            try:
+                intent = stripe.PaymentIntent.retrieve(payment_intent_id)
+                if intent.status != "succeeded":
+                    return jsonify({"error": f"Payment not completed (status: {intent.status})."}), 402
+            except Exception as e:
+                return jsonify({"error": f"Unable to verify Stripe payment: {str(e)}"}), 400
+        elif REQUIRE_VERIFIED_STRIPE:
+            return jsonify({"error": "Verified Stripe payment is required to post a booking."}), 402
+
+        handoff_pin = f"{random.randint(1000, 9999)}"
         booking = {
             "client_name": client_name,
             "client_phone": clean_text(data.get("clientPhone", ""), 40),
@@ -309,20 +302,37 @@ def manage_bookings():
             "hours": hours,
             "hourly_rate": hourly_rate,
             "tip": tip,
-            "total_paid": round(hours * hourly_rate + tip, 2),
+            "total_paid": total_paid,
             "payment_method": clean_text(data.get("paymentMethod", "Wallet"), 40),
+            "payment_intent_id": payment_intent_id,
+            "handoff_pin": handoff_pin,
+            "queue_stage": "waiting_for_sitter",
             "status": "pending",
         }
         saved, new_id, db_err = save_booking_to_cloud(booking)
-        return jsonify({"saved": saved, "id": new_id, "dbError": db_err, "booking": booking})
+        return jsonify({
+            "saved": saved,
+            "id": new_id,
+            "handoffPin": handoff_pin,
+            "dbError": db_err,
+            "booking": booking
+        })
 
-    if is_rate_limited("booking_list", max_requests=60, window_seconds=60):
+    if is_rate_limited("booking_list", max_requests=80, window_seconds=60):
         return jsonify({"error": "Security Firewall: Too many refresh requests."}), 429
 
     try:
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        cur.execute("SELECT id, venue, location_details, coords, hours, hourly_rate, tip, total_paid, status, created_at FROM bookings ORDER BY created_at DESC LIMIT 20")
+        cur.execute(
+            """
+            SELECT id, venue, location_details, coords, hours, hourly_rate, tip, total_paid,
+                   sitter_name, sitter_coords, queue_stage, status, created_at
+            FROM bookings
+            ORDER BY created_at DESC
+            LIMIT 25
+            """
+        )
         rows = cur.fetchall()
         cur.close()
         conn.close()
@@ -330,10 +340,93 @@ def manage_bookings():
     except Exception as e:
         return jsonify({"bookings": [], "dbConnected": False, "dbError": str(e)})
 
+@app.route("/api/bookings/<int:booking_id>/track", methods=["GET"])
+def track_booking(booking_id):
+    pin = clean_text(request.args.get("pin", ""), 10)
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        cur.execute(
+            """
+            SELECT id, client_name, venue, location_details, coords, hours, hourly_rate, tip,
+                   total_paid, handoff_pin, sitter_name, sitter_coords, queue_stage, status, created_at
+            FROM bookings WHERE id = %s
+            """,
+            (booking_id,),
+        )
+        row = cur.fetchone()
+        cur.close()
+        conn.close()
+        if not row:
+            return jsonify({"error": "Reservation not found."}), 404
+        if pin and row.get("handoff_pin") != pin:
+            return jsonify({"error": "Invalid 4-digit Handoff PIN."}), 403
+        return jsonify({"booking": row})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/api/bookings/<int:booking_id>/cancel", methods=["POST"])
+def cancel_booking(booking_id):
+    if is_rate_limited("booking_cancel", max_requests=10, window_seconds=3600):
+        return jsonify({"error": "Too many cancellation attempts."}), 429
+
+    data = request.get_json(silent=True) or {}
+    pin = clean_text(data.get("pin", ""), 10)
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        cur.execute("SELECT * FROM bookings WHERE id = %s", (booking_id,))
+        booking = cur.fetchone()
+
+        if not booking:
+            cur.close()
+            conn.close()
+            return jsonify({"error": "Booking not found."}), 404
+
+        if booking.get("handoff_pin") != pin:
+            cur.close()
+            conn.close()
+            return jsonify({"error": "Invalid 4-digit Handoff PIN."}), 403
+
+        if booking["status"] in ("cancelled", "completed"):
+            cur.close()
+            conn.close()
+            return jsonify({"error": f"Booking is already {booking['status']}."}), 400
+
+        if booking.get("queue_stage") in ("in_line", "near_front", "completed"):
+            cur.close()
+            conn.close()
+            return jsonify({"error": "Cannot auto-refund once sitter has already arrived in queue."}), 400
+
+        refund_id = None
+        if booking.get("payment_intent_id") and stripe.api_key:
+            try:
+                refund = stripe.Refund.create(payment_intent=booking["payment_intent_id"])
+                refund_id = refund.id
+            except Exception as stripe_err:
+                cur.close()
+                conn.close()
+                return jsonify({"error": f"Stripe refund error: {str(stripe_err)}"}), 400
+
+        cur.execute(
+            "UPDATE bookings SET status = 'cancelled', queue_stage = 'cancelled' WHERE id = %s",
+            (booking_id,),
+        )
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({"cancelled": True, "refundId": refund_id})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+# ==============================================================================
+# SITTER CLAIM, LIVE GPS UPDATES & HANDOFF PIN VERIFICATION
+# ==============================================================================
 @app.route("/api/bookings/<int:booking_id>/accept", methods=["POST"])
 def accept_booking(booking_id):
-    if is_rate_limited("job_claim", max_requests=10, window_seconds=3600):
-        return jsonify({"error": "Security Firewall: Too many job claim attempts. Try again later."}), 429
+    if is_rate_limited("job_claim", max_requests=15, window_seconds=3600):
+        return jsonify({"error": "Security Firewall: Too many job claim attempts."}), 429
 
     data = request.get_json(silent=True) or {}
     access_code = clean_text(data.get("accessCode", ""), 64)
@@ -341,44 +434,128 @@ def accept_booking(booking_id):
         return jsonify({"error": "Security Firewall: Valid Partner Invite Code required to claim jobs."}), 403
 
     sitter_name = clean_text(data.get("sitterName", ""), 80)
+    sitter_stripe_id = clean_text(data.get("sitterStripeId", ""), 64)
     if len(sitter_name) < 2:
         return jsonify({"error": "Please enter your representative name before claiming a job."}), 400
 
     try:
         conn = get_db_connection()
-        cur = conn.cursor()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
         cur.execute(
-            "UPDATE bookings SET status = %s WHERE id = %s AND status = 'pending'",
-            (f"claimed by {sitter_name}", booking_id),
+            """
+            UPDATE bookings
+            SET status = %s,
+                sitter_name = %s,
+                sitter_stripe_id = %s,
+                queue_stage = 'en_route'
+            WHERE id = %s AND status = 'pending'
+            RETURNING id, client_name, client_phone, appearance, venue, location_details, coords, hours, hourly_rate, tip
+            """,
+            (f"claimed by {sitter_name}", sitter_name, sitter_stripe_id, booking_id),
         )
-        updated = cur.rowcount
+        claimed_job = cur.fetchone()
         conn.commit()
         cur.close()
         conn.close()
-        if updated == 0:
-            return jsonify({"error": "Job already claimed or not yet synced to cloud."}), 409
-        return jsonify({"accepted": True})
+        if not claimed_job:
+            return jsonify({"error": "Job already claimed or unavailable."}), 409
+        return jsonify({"accepted": True, "job": claimed_job})
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
+@app.route("/api/bookings/<int:booking_id>/sitter-update", methods=["POST"])
+def sitter_live_update(booking_id):
+    data = request.get_json(silent=True) or {}
+    access_code = clean_text(data.get("accessCode", ""), 64)
+    if SITTER_ACCESS_CODE and access_code != SITTER_ACCESS_CODE:
+        return jsonify({"error": "Valid Partner Invite Code required."}), 403
+
+    stage = clean_text(data.get("queueStage", ""), 40)
+    sitter_coords = clean_text(data.get("sitterCoords", ""), 80)
+    handoff_pin = clean_text(data.get("handoffPin", ""), 10)
+
+    allowed_stages = {"en_route", "in_line", "near_front", "completed"}
+    if stage not in allowed_stages:
+        return jsonify({"error": "Invalid queue stage."}), 400
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        cur.execute("SELECT handoff_pin, status, sitter_stripe_id, hours, hourly_rate, tip FROM bookings WHERE id = %s", (booking_id,))
+        row = cur.fetchone()
+        if not row:
+            cur.close()
+            conn.close()
+            return jsonify({"error": "Job not found."}), 404
+
+        new_status = row["status"]
+        payout_transfer_id = None
+
+        if stage == "completed":
+            if row.get("handoff_pin") != handoff_pin:
+                cur.close()
+                conn.close()
+                return jsonify({"error": "Incorrect 4-digit Client Handoff PIN."}), 403
+            new_status = "completed"
+
+            # Optional automatic payout transfer if Stripe Connect account ID was provided
+            if row.get("sitter_stripe_id") and stripe.api_key:
+                try:
+                    sitter_payout_cents = int(round((row["hours"] * row["hourly_rate"] * 0.80 + row["tip"]) * 100))
+                    transfer = stripe.Transfer.create(
+                        amount=sitter_payout_cents,
+                        currency="usd",
+                        destination=row["sitter_stripe_id"],
+                        metadata={"booking_id": str(booking_id)}
+                    )
+                    payout_transfer_id = transfer.id
+                except Exception:
+                    pass
+
+        if sitter_coords:
+            cur.execute(
+                "UPDATE bookings SET queue_stage = %s, sitter_coords = %s, status = %s WHERE id = %s",
+                (stage, sitter_coords, new_status, booking_id),
+            )
+        else:
+            cur.execute(
+                "UPDATE bookings SET queue_stage = %s, status = %s WHERE id = %s",
+                (stage, new_status, booking_id),
+            )
+
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({"updated": True, "stage": stage, "payoutTransferId": payout_transfer_id})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+# ==============================================================================
+# STRIPE CHECKOUT & SITTER ONBOARDING
+# ==============================================================================
 @app.route("/api/create-payment-intent", methods=["POST"])
 def create_payment_intent():
-    if is_rate_limited("payment", max_requests=8, window_seconds=3600):
-        return jsonify({"error": "Security Firewall: Checkout rate limit reached. Try again later."}), 429
+    if is_rate_limited("payment", max_requests=10, window_seconds=3600):
+        return jsonify({"error": "Security Firewall: Checkout rate limit reached."}), 429
 
     try:
         data = request.get_json(silent=True) or {}
         hours = float(data.get("hours", 1))
-        hourly_rate = float(data.get("hourlyRate", 25.0))
+        hourly_rate = float(data.get("hourlyRate", 40.0))
+        tip = max(0.0, float(data.get("tip", 0.0)))
 
         if hours < 0.5 or hours > 24:
             return jsonify({"error": "Duration must be between 0.5 and 24 hours."}), 400
         if hourly_rate < 20.0 or hourly_rate > 1000.0:
             return jsonify({"error": "Hourly rate must be at least $20.00/hr."}), 400
+        if tip > 2000.0:
+            return jsonify({"error": "Tip exceeds maximum limit."}), 400
 
         sitter_account_id = clean_text(data.get("sitterStripeAccountId", ""), 64) or os.environ.get("DEFAULT_SITTER_ACCOUNT")
-        total_cents = int(round(hours * hourly_rate * 100))
-        platform_fee_cents = int(round(total_cents * 0.20))
+        subtotal_cents = int(round(hours * hourly_rate * 100))
+        tip_cents = int(round(tip * 100))
+        total_cents = subtotal_cents + tip_cents
+        platform_fee_cents = int(round(subtotal_cents * 0.20))
 
         intent_params = {
             "amount": total_cents,
@@ -388,6 +565,7 @@ def create_payment_intent():
                 "client_name": clean_text(data.get("clientName", ""), 100),
                 "venue": clean_text(data.get("venue", ""), 120),
                 "coords": clean_text(data.get("coords", ""), 120),
+                "tip_cents": str(tip_cents),
             },
         }
 
@@ -396,14 +574,13 @@ def create_payment_intent():
             intent_params["transfer_data"] = {"destination": sitter_account_id}
 
         intent = stripe.PaymentIntent.create(**intent_params)
-        return jsonify({"clientSecret": intent.client_secret})
-
+        return jsonify({"clientSecret": intent.client_secret, "paymentIntentId": intent.id})
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
 @app.route("/api/onboard-sitter", methods=["POST"])
 def onboard_sitter():
-    if is_rate_limited("onboard", max_requests=3, window_seconds=3600):
+    if is_rate_limited("onboard", max_requests=4, window_seconds=3600):
         return jsonify({"error": "Security Firewall: Too many onboarding attempts."}), 429
 
     try:
@@ -416,10 +593,79 @@ def onboard_sitter():
         account_link = stripe.AccountLink.create(
             account=account.id,
             refresh_url=request.host_url,
-            return_url=f"{request.host_url}?onboarded=true",
+            return_url=f"{request.host_url}?onboarded=true&acct={account.id}",
             type="account_onboarding",
         )
         return jsonify({"url": account_link.url, "accountId": account.id})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+# ==============================================================================
+# FOUNDER ADMIN CONTROL PANEL API
+# ==============================================================================
+@app.route("/api/admin/overview", methods=["POST"])
+def admin_overview():
+    if is_rate_limited("admin_auth", max_requests=15, window_seconds=900):
+        return jsonify({"error": "Too many admin login attempts."}), 429
+
+    data = request.get_json(silent=True) or {}
+    admin_code = clean_text(data.get("adminCode", ""), 64)
+    if not ADMIN_ACCESS_CODE or admin_code != ADMIN_ACCESS_CODE:
+        return jsonify({"error": "Unauthorized: Invalid Founder Admin Code."}), 403
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        cur.execute("SELECT * FROM bookings ORDER BY created_at DESC LIMIT 50")
+        rows = cur.fetchall()
+        cur.close()
+        conn.close()
+
+        active_rows = [r for r in rows if r["status"] != "cancelled"]
+        gross_volume = round(sum(float(r["total_paid"] or 0) for r in active_rows), 2)
+        platform_revenue = round(sum(float(r["hours"] or 0) * float(r["hourly_rate"] or 0) * 0.20 for r in active_rows), 2)
+        sitter_payouts = round(gross_volume - platform_revenue, 2)
+
+        return jsonify({
+            "metrics": {
+                "totalBookings": len(rows),
+                "activeOrCompleted": len(active_rows),
+                "grossVolume": gross_volume,
+                "platformRevenue": platform_revenue,
+                "sitterPayouts": sitter_payouts
+            },
+            "bookings": rows
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/api/admin/refund/<int:booking_id>", methods=["POST"])
+def admin_force_refund(booking_id):
+    data = request.get_json(silent=True) or {}
+    admin_code = clean_text(data.get("adminCode", ""), 64)
+    if not ADMIN_ACCESS_CODE or admin_code != ADMIN_ACCESS_CODE:
+        return jsonify({"error": "Unauthorized: Invalid Founder Admin Code."}), 403
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        cur.execute("SELECT * FROM bookings WHERE id = %s", (booking_id,))
+        booking = cur.fetchone()
+        if not booking:
+            cur.close()
+            conn.close()
+            return jsonify({"error": "Booking not found."}), 404
+
+        refund_id = None
+        if booking.get("payment_intent_id") and stripe.api_key:
+            refund = stripe.Refund.create(payment_intent=booking["payment_intent_id"])
+            refund_id = refund.id
+
+        cur.execute("UPDATE bookings SET status = 'cancelled', queue_stage = 'cancelled' WHERE id = %s", (booking_id,))
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({"refunded": True, "refundId": refund_id})
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
