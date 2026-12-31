@@ -83,7 +83,6 @@ def get_db_connection():
             );
             """
         )
-        # Safe migrations for existing Render databases
         migrations = [
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_intent_id TEXT UNIQUE;",
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handoff_pin TEXT;",
@@ -163,36 +162,81 @@ def smart_concierge_brain(user_message, history=None):
 
     if any(w in q for w in ["hi", "hello", "hey", "yo", "sup", "good morning", "good evening"]):
         return (
-            "Welcome to Skip-Line By FSS! I'm your private queue concierge. Ask me about rates, tipping, "
-            "live GPS handoffs, or how to book a representative right now."
+            "Welcome to Skip-Line By FSS! I'm your private queue concierge. Ask me how the 4-digit Handoff PIN works, "
+            "how to track your sitter's live GPS, rates & tipping, auto-refunds, or how to earn as a representative."
         )
+
+    if any(w in q for w in ["how does it work", "how it works", "steps", "explain", "what is this", "app"]):
+        return (
+            "1) Pin your exact queue spot on the map, enter your attire for recognition, and pay securely. "
+            "2) Track your representative's live GPS and progress stages in the 'Live Order & GPS' tab. "
+            "3) Show your private 4-digit Handoff PIN when swapping spots in line!"
+        )
+
     if any(w in q for w in ["about", "founder", "story", "created", "built", "fateh", "sandhu", "who made", "who owns"]):
         return (
-            "Skip-Line By FSS was founded in 2026 in Metro Detroit by Fateh Singh Sandhu to help people skip long lines "
-            "and reclaim their time—expanding from Michigan to major cities worldwide."
+            "Skip-Line By FSS was founded in 2026 in Metro Detroit by Fateh Singh Sandhu to turn long lines into an "
+            "effortless on-demand concierge service across Michigan and major cities worldwide."
         )
+
+    if any(w in q for w in ["pin", "handoff", "swap", "verify", "security", "safe", "trust"]):
+        return (
+            "Every reservation generates a private 4-digit Handoff PIN and shares your outfit description only with your "
+            "assigned representative. When you arrive at the front of the line, your sitter enters your 4-digit PIN to confirm the handoff."
+        )
+
+    if any(w in q for w in ["track", "gps", "location", "map", "where", "stage", "live"]):
+        return (
+            "Open the 'Live Order & GPS' tab with your Booking ID and 4-digit PIN to watch real-time status updates: "
+            "Matching Sitter -> Sitter En Route (with live GPS coordinates) -> Holding Line -> Near Front / Swap!"
+        )
+
+    if any(w in q for w in ["cancel", "refund", "money back", "faster", "early"]):
+        return (
+            "You can trigger a full automatic Stripe refund right inside the 'Live Order & GPS' tab anytime before your "
+            "representative marks themselves arrived in line."
+        )
+
+    if any(w in q for w in ["sitter", "work", "earn", "job", "onboard", "become", "payout", "make money", "stripe"]):
+        return (
+            "Representatives keep 80% of the hourly rate plus 100% of client tips! Go to 'Sitter Jobs & Payouts', connect "
+            "your bank/debit card via Stripe Express, enter your Partner Invite Code, and claim open jobs."
+        )
+
     if any(w in q for w in ["tip", "gratuity", "extra"]):
         if extracted_hours:
             low_tip = max(5, int(round(extracted_hours * 7)))
             high_tip = max(12, int(round(extracted_hours * 12)))
             return (
                 f"For a {extracted_hours:g}-hour wait, we recommend a ${low_tip}–${high_tip} tip. "
-                "100% of your tip goes directly to your representative."
+                "100% of your tip goes directly to your representative, and higher tips help your request get claimed faster."
             )
-        return "For a 1–2 hour wait, a $10–$20 tip is customary (100% goes straight to your representative)."
+        return (
+            "For a standard 1–2 hour wait, a $10–$20 tip is customary (100% goes straight to your representative). "
+            "For overnight sneaker drops, cold weather, or VIP club queues, $25+ locks in top reps fast."
+        )
+
     if extracted_hours and any(w in q for w in ["cost", "price", "much", "total", "estimate", "quote", "rate", "pay"]):
         return (
             f"For {extracted_hours:g} hour(s): at our standard $40/hr rate, your subtotal is ${extracted_hours * 40:.2f}; "
-            f"for VIP lines at $60/hr, it's ${extracted_hours * 60:.2f} (plus any optional tip)."
+            f"for VIP or concert queues at $60/hr, it's ${extracted_hours * 60:.2f} (plus any optional tip)."
         )
-    if any(w in q for w in ["cancel", "refund", "pin", "track", "gps"]):
+
+    if any(w in q for w in ["rate", "price", "cost", "charge", "much", "hour", "recommend", "fee", "commission"]):
         return (
-            "Every booking gets a 4-digit Handoff PIN and live GPS tracking. You can cancel for a full automatic refund "
-            "anytime before your representative marks themselves arrived in line."
+            "Rates start at $20/hr—we recommend $35–$45/hr for restaurants and retail, and $55–$75/hr for VIP clubs or "
+            "limited drops. FSS takes a flat 20% platform fee on the hourly rate, while 80% + 100% of tips go to your sitter."
         )
+
+    if any(w in q for w in ["detroit", "birmingham", "royal oak", "rochester", "somerset", "michigan", "international", "london", "nyc"]):
+        return (
+            "We cover Metro Detroit (Rochester Hills, Somerset Collection, Birmingham, Downtown Detroit) as well as major "
+            "cities worldwide like NYC and London. Search any address on the map to drop your exact queue pin."
+        )
+
     return (
-        "I can help estimate wait costs, suggest tips, or explain our 4-digit Handoff PIN and live GPS tracking! "
-        "Try asking 'How much for a 2.5 hour line?'"
+        "I can walk you through booking a queue, calculating rates & tips, tracking your sitter's live GPS, using your "
+        "4-digit Handoff PIN, auto-refunds, or onboarding as a sitter. What would you like to know?"
     )
 
 @app.route("/api/fss-chat", methods=["POST"])
@@ -207,9 +251,20 @@ def fss_chat():
         return jsonify({"reply": "How may Skip-Line By FSS assist with your queue reservation today?"})
 
     system_prompt = (
-        "You are FSS, an elite personal queue concierge for 'Skip-Line By FSS', founded in 2026 in Metro Detroit by "
-        "Fateh Singh Sandhu. Clients hire local representatives ($20-$75/hr; 20% platform fee, 80% hourly + 100% tips go "
-        "to sitter; includes 4-digit Handoff PIN & live GPS tracking). Keep replies concise (2-3 sentences max)."
+        "You are FSS, the elite personal queue concierge for 'Skip-Line By FSS', founded in 2026 in Metro Detroit by "
+        "Fateh Singh Sandhu and operating across Michigan (Rochester Hills, Somerset Collection, Birmingham, Detroit) and "
+        "internationally (NYC, London, worldwide). "
+        "HOW THE APP WORKS: "
+        "1) 'Reserve Queue' tab: Clients enter their name, phone, attire description (for discreet handoff), venue, exact entrance, "
+        "hourly rate ($20-$75+/hr), duration (0.5-24 hrs), and optional tip, drop a pin on the interactive global map, and pay via "
+        "Apple Pay, Google Pay, Cash App, Venmo, or card via Stripe. "
+        "2) 'Live Order & GPS' tab: Clients enter their Booking ID and private 4-digit Handoff PIN to track live progress stages "
+        "(Matching Sitter -> Sitter En Route -> Holding Line -> Near Front / Swap!) and see live sitter GPS coordinates. Clients "
+        "can also click 'Cancel & Auto-Refund' for an instant full Stripe refund anytime before the sitter arrives in line. "
+        "3) 'Sitter Jobs & Payouts' tab: Representatives onboard via Stripe Express (using their Partner Invite Code) and earn 80% "
+        "of the hourly rate plus 100% of client tips. Sitters share live GPS updates and enter the client's 4-digit Handoff PIN "
+        "when swapping spots to complete the job and release their payout. "
+        "Give helpful, accurate, concise answers (2-3 sentences max) tailored to the user's exact question."
     )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -226,7 +281,7 @@ def fss_chat():
             req_body = json.dumps({
                 "model": "llama-3.1-8b-instant",
                 "messages": messages,
-                "max_tokens": 220,
+                "max_tokens": 240,
                 "temperature": 0.6
             }).encode("utf-8")
             req = urllib.request.Request(
@@ -253,9 +308,6 @@ def fss_chat():
 
     return jsonify({"reply": smart_concierge_brain(user_message, history)})
 
-# ==============================================================================
-# BOOKINGS, LIVE ORDER TRACKER & AUTO-REFUNDS
-# ==============================================================================
 @app.route("/api/bookings", methods=["GET", "POST"])
 def manage_bookings():
     if request.method == "POST":
@@ -420,9 +472,6 @@ def cancel_booking(booking_id):
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
-# ==============================================================================
-# SITTER CLAIM, LIVE GPS UPDATES & HANDOFF PIN VERIFICATION
-# ==============================================================================
 @app.route("/api/bookings/<int:booking_id>/accept", methods=["POST"])
 def accept_booking(booking_id):
     if is_rate_limited("job_claim", max_requests=15, window_seconds=3600):
@@ -498,7 +547,6 @@ def sitter_live_update(booking_id):
                 return jsonify({"error": "Incorrect 4-digit Client Handoff PIN."}), 403
             new_status = "completed"
 
-            # Optional automatic payout transfer if Stripe Connect account ID was provided
             if row.get("sitter_stripe_id") and stripe.api_key:
                 try:
                     sitter_payout_cents = int(round((row["hours"] * row["hourly_rate"] * 0.80 + row["tip"]) * 100))
@@ -530,9 +578,6 @@ def sitter_live_update(booking_id):
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
-# ==============================================================================
-# STRIPE CHECKOUT & SITTER ONBOARDING
-# ==============================================================================
 @app.route("/api/create-payment-intent", methods=["POST"])
 def create_payment_intent():
     if is_rate_limited("payment", max_requests=10, window_seconds=3600):
@@ -600,9 +645,6 @@ def onboard_sitter():
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
-# ==============================================================================
-# FOUNDER ADMIN CONTROL PANEL API
-# ==============================================================================
 @app.route("/api/admin/overview", methods=["POST"])
 def admin_overview():
     if is_rate_limited("admin_auth", max_requests=15, window_seconds=900):
