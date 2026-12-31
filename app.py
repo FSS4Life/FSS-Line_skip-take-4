@@ -162,45 +162,28 @@ def smart_concierge_brain(user_message, history=None):
 
     if any(w in q for w in ["hi", "hello", "hey", "yo", "sup", "good morning", "good evening"]):
         return (
-            "Welcome to Skip-Line By FSS! I'm your private queue concierge. Ask me how the 4-digit Handoff PIN works, "
-            "how to track your sitter's live GPS, rates & tipping, auto-refunds, or how to earn as a representative."
+            "Welcome to Skip-Line By FSS! I'm your private queue concierge. Ask me about pricing, tipping, "
+            "live GPS tracking, 4-digit Handoff PINs, auto-refunds, or how to become a paid FSS representative."
         )
 
-    if any(w in q for w in ["how does it work", "how it works", "steps", "explain", "what is this", "app"]):
+    if any(w in q for w in ["how does it work", "how it works", "what is this", "explain", "steps", "process"]):
         return (
-            "1) Pin your exact queue spot on the map, enter your attire for recognition, and pay securely. "
-            "2) Track your representative's live GPS and progress stages in the 'Live Order & GPS' tab. "
-            "3) Show your private 4-digit Handoff PIN when swapping spots in line!"
+            "1) Enter your venue, attire details, and drop a pin on the map. 2) Pay securely via Apple Pay, Google Pay, "
+            "Cash App, Venmo, or card to receive a 4-digit Handoff PIN. 3) Track your representative's live GPS in "
+            "'Live Order & GPS' and show your PIN when swapping spots at the front!"
         )
 
     if any(w in q for w in ["about", "founder", "story", "created", "built", "fateh", "sandhu", "who made", "who owns"]):
         return (
-            "Skip-Line By FSS was founded in 2026 in Metro Detroit by Fateh Singh Sandhu to turn long lines into an "
-            "effortless on-demand concierge service across Michigan and major cities worldwide."
+            "Skip-Line By FSS was founded in 2026 in Metro Detroit by Fateh Singh Sandhu to turn waiting in long lines "
+            "into an effortless on-demand service—operating across Michigan (Detroit, Rochester Hills, Birmingham, Troy, "
+            "Royal Oak) and major cities worldwide."
         )
 
-    if any(w in q for w in ["pin", "handoff", "swap", "verify", "security", "safe", "trust"]):
+    if any(w in q for w in ["international", "world", "global", "country", "london", "paris", "tokyo", "canada", "nyc", "detroit", "michigan", "rochester", "birmingham", "somerset"]):
         return (
-            "Every reservation generates a private 4-digit Handoff PIN and shares your outfit description only with your "
-            "assigned representative. When you arrive at the front of the line, your sitter enters your 4-digit PIN to confirm the handoff."
-        )
-
-    if any(w in q for w in ["track", "gps", "location", "map", "where", "stage", "live"]):
-        return (
-            "Open the 'Live Order & GPS' tab with your Booking ID and 4-digit PIN to watch real-time status updates: "
-            "Matching Sitter -> Sitter En Route (with live GPS coordinates) -> Holding Line -> Near Front / Swap!"
-        )
-
-    if any(w in q for w in ["cancel", "refund", "money back", "faster", "early"]):
-        return (
-            "You can trigger a full automatic Stripe refund right inside the 'Live Order & GPS' tab anytime before your "
-            "representative marks themselves arrived in line."
-        )
-
-    if any(w in q for w in ["sitter", "work", "earn", "job", "onboard", "become", "payout", "make money", "stripe"]):
-        return (
-            "Representatives keep 80% of the hourly rate plus 100% of client tips! Go to 'Sitter Jobs & Payouts', connect "
-            "your bank/debit card via Stripe Express, enter your Partner Invite Code, and claim open jobs."
+            "Skip-Line By FSS works both across Metro Detroit (Rochester Hills, Somerset Collection, Birmingham, Royal Oak, "
+            "Downtown Detroit) and internationally worldwide! Use the map search bar or click anywhere on the map to pin your exact entrance."
         )
 
     if any(w in q for w in ["tip", "gratuity", "extra"]):
@@ -209,34 +192,49 @@ def smart_concierge_brain(user_message, history=None):
             high_tip = max(12, int(round(extracted_hours * 12)))
             return (
                 f"For a {extracted_hours:g}-hour wait, we recommend a ${low_tip}–${high_tip} tip. "
-                "100% of your tip goes directly to your representative, and higher tips help your request get claimed faster."
+                "100% of your tip goes directly to your representative, and higher tips get your request claimed faster."
             )
         return (
             "For a standard 1–2 hour wait, a $10–$20 tip is customary (100% goes straight to your representative). "
-            "For overnight sneaker drops, cold weather, or VIP club queues, $25+ locks in top reps fast."
+            "For overnight sneaker drops, cold weather, or VIP club lines, $25+ helps lock in top reps immediately."
         )
 
     if extracted_hours and any(w in q for w in ["cost", "price", "much", "total", "estimate", "quote", "rate", "pay"]):
         return (
             f"For {extracted_hours:g} hour(s): at our standard $40/hr rate, your subtotal is ${extracted_hours * 40:.2f}; "
-            f"for VIP or concert queues at $60/hr, it's ${extracted_hours * 60:.2f} (plus any optional tip)."
+            f"for high-demand VIP or concert lines at $60/hr, it's ${extracted_hours * 60:.2f} (plus any optional tip)."
         )
 
-    if any(w in q for w in ["rate", "price", "cost", "charge", "much", "hour", "recommend", "fee", "commission"]):
+    if any(w in q for w in ["rate", "price", "cost", "charge", "much", "hour", "recommend"]):
         return (
-            "Rates start at $20/hr—we recommend $35–$45/hr for restaurants and retail, and $55–$75/hr for VIP clubs or "
-            "limited drops. FSS takes a flat 20% platform fee on the hourly rate, while 80% + 100% of tips go to your sitter."
+            "Rates start at $20/hr minimum. We recommend $35–$45/hr for restaurants, brunch, or retail queues, and "
+            "$55–$75/hr for high-demand concerts, nightclubs, or limited product drops."
         )
 
-    if any(w in q for w in ["detroit", "birmingham", "royal oak", "rochester", "somerset", "michigan", "international", "london", "nyc"]):
+    if any(w in q for w in ["cancel", "refund", "faster", "early", "late", "money back"]):
         return (
-            "We cover Metro Detroit (Rochester Hills, Somerset Collection, Birmingham, Downtown Detroit) as well as major "
-            "cities worldwide like NYC and London. Search any address on the map to drop your exact queue pin."
+            "You can trigger an instant automatic Stripe refund right inside the 'Live Order & GPS' tab using your "
+            "Booking ID and 4-digit Handoff PIN anytime before your representative marks themselves arrived in line."
         )
+
+    if any(w in q for w in ["pin", "track", "gps", "safe", "trust", "handoff", "verify"]):
+        return (
+            "Every reservation receives a private 4-digit Handoff PIN and live GPS tracking in the 'Live Order & GPS' tab. "
+            "Your representative uses your attire description to spot you and only receives payout release once you share your PIN."
+        )
+
+    if any(w in q for w in ["sitter", "work", "earn", "job", "onboard", "become", "payout", "make money", "commission", "fee", "split"]):
+        return (
+            "Representatives keep 80% of the hourly rate plus 100% of client tips (FSS retains a 20% platform fee on the hourly subtotal). "
+            "Go to the 'Sitter Jobs & Payouts' tab, enter your Partner Invite Code, and connect Stripe Express for direct payouts."
+        )
+
+    if any(w in q for w in ["pay", "apple", "google", "venmo", "cash app", "card", "wallet"]):
+        return "Express Checkout supports Apple Pay, Google Pay, Cash App, Venmo, and all major credit or debit cards."
 
     return (
-        "I can walk you through booking a queue, calculating rates & tips, tracking your sitter's live GPS, using your "
-        "4-digit Handoff PIN, auto-refunds, or onboarding as a sitter. What would you like to know?"
+        "I can help with wait estimates, tipping advice, live GPS tracking, 4-digit Handoff PINs, auto-refunds, or sitter payouts! "
+        "Try asking 'How does it work?' or 'How much for a 2.5 hour line?'"
     )
 
 @app.route("/api/fss-chat", methods=["POST"])
@@ -251,20 +249,18 @@ def fss_chat():
         return jsonify({"reply": "How may Skip-Line By FSS assist with your queue reservation today?"})
 
     system_prompt = (
-        "You are FSS, the elite personal queue concierge for 'Skip-Line By FSS', founded in 2026 in Metro Detroit by "
-        "Fateh Singh Sandhu and operating across Michigan (Rochester Hills, Somerset Collection, Birmingham, Detroit) and "
-        "internationally (NYC, London, worldwide). "
-        "HOW THE APP WORKS: "
-        "1) 'Reserve Queue' tab: Clients enter their name, phone, attire description (for discreet handoff), venue, exact entrance, "
-        "hourly rate ($20-$75+/hr), duration (0.5-24 hrs), and optional tip, drop a pin on the interactive global map, and pay via "
-        "Apple Pay, Google Pay, Cash App, Venmo, or card via Stripe. "
-        "2) 'Live Order & GPS' tab: Clients enter their Booking ID and private 4-digit Handoff PIN to track live progress stages "
-        "(Matching Sitter -> Sitter En Route -> Holding Line -> Near Front / Swap!) and see live sitter GPS coordinates. Clients "
-        "can also click 'Cancel & Auto-Refund' for an instant full Stripe refund anytime before the sitter arrives in line. "
-        "3) 'Sitter Jobs & Payouts' tab: Representatives onboard via Stripe Express (using their Partner Invite Code) and earn 80% "
-        "of the hourly rate plus 100% of client tips. Sitters share live GPS updates and enter the client's 4-digit Handoff PIN "
-        "when swapping spots to complete the job and release their payout. "
-        "Give helpful, accurate, concise answers (2-3 sentences max) tailored to the user's exact question."
+        "You are FSS, the elite personal concierge for 'Skip-Line By FSS', founded in 2026 in Metro Detroit by "
+        "Fateh Singh Sandhu and operating locally (Rochester Hills, Somerset Collection, Birmingham, Royal Oak, Downtown Detroit) "
+        "and internationally worldwide. "
+        "HOW IT WORKS: Clients enter their name, phone, attire description, venue, entrance details, hourly rate ($20/hr min; "
+        "$35-$45/hr standard, $55-$75/hr VIP/drops), duration (0.5-24 hrs), and optional tip, then pin their spot on the interactive map. "
+        "PAYMENTS & SPLIT: Supports Apple Pay, Google Pay, Cash App, Venmo, and cards via Stripe. FSS takes a 20% platform fee on the "
+        "hourly subtotal ONLY; sitters keep 80% of the hourly rate + 100% of tips via Stripe Express. "
+        "LIVE TRACKING, PIN & REFUNDS: Every booking generates a Booking ID and 4-digit Handoff PIN. Clients track sitter stages "
+        "(Matching Sitter -> Sitter En Route -> Holding Line -> Near Front / Swap!) and live GPS in the 'Live Order & GPS' tab. "
+        "Clients can cancel for an automatic Stripe refund anytime before the sitter marks 'Holding Line'. Sitters must enter the "
+        "client's 4-digit PIN to complete the job and trigger payout. "
+        "Answer clearly, warmly, and concisely (2-4 sentences max) tailored to the user's exact question."
     )
 
     messages = [{"role": "system", "content": system_prompt}]
