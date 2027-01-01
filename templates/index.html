@@ -549,7 +549,7 @@
 
                 <div class="grid-3">
                     <div>
-                        <label>Hourly Rate (\$/hr)</label>
+                        <label>Hourly Rate ($/hr)</label>
                         <input type="number" id="rate-input" step="1" min="20" value="40" oninput="calcTotal()" required>
                     </div>
                     <div>
@@ -557,7 +557,7 @@
                         <input type="number" id="hours-input" step="0.5" min="0.5" value="1.5" oninput="calcTotal()" required>
                     </div>
                     <div>
-                        <label>Concierge Tip (\$)</label>
+                        <label>Concierge Tip ($)</label>
                         <input type="number" id="tip-input" step="1" min="0" value="10" oninput="calcTotal()" required>
                     </div>
                 </div>
@@ -639,7 +639,6 @@
             </form>
         </div>
     </div>
-
     <div id="panel-track" class="hidden">
         <div class="card">
             <h3>Live Reservation Tracker &amp; Handoff PIN</h3>
@@ -754,15 +753,15 @@
             <div id="admin-dashboard-content" class="hidden">
                 <div class="grid-4" style="margin: 18px 0;">
                     <div class="metric-card">
-                        <div class="metric-val" id="adm-gross">$0.00</div>
+                        <div class="metric-val" id="adm-gross">\$0.00</div>
                         <div class="metric-lbl">Gross Volume</div>
                     </div>
                     <div class="metric-card" style="border-top-color: var(--emerald);">
-                        <div class="metric-val" style="color:var(--emerald);" id="adm-rev">$0.00</div>
+                        <div class="metric-val" style="color:var(--emerald);" id="adm-rev">\$0.00</div>
                         <div class="metric-lbl">FSS 20% Revenue</div>
                     </div>
                     <div class="metric-card" style="border-top-color: var(--camel);">
-                        <div class="metric-val" id="adm-sitters">$0.00</div>
+                        <div class="metric-val" id="adm-sitters">\$0.00</div>
                         <div class="metric-lbl">Sitter Payouts</div>
                     </div>
                     <div class="metric-card" style="border-top-color: var(--crimson);">
@@ -814,19 +813,11 @@ function switchTab(tab) {
         var t = allTabs[i];
         var panel = document.getElementById("panel-" + t);
         var btn = document.getElementById("tab-" + t);
-        if (panel) {
-            panel.classList.toggle("hidden", t !== tab);
-        }
-        if (btn) {
-            btn.classList.toggle("active", t === tab);
-        }
+        if (panel) panel.classList.toggle("hidden", t !== tab);
+        if (btn) btn.classList.toggle("active", t === tab);
     }
-    if (tab === "sitter") {
-        loadJobs();
-    }
-    if (tab === "track" && document.getElementById("track-id-input").value) {
-        refreshTracker();
-    }
+    if (tab === "sitter") loadJobs();
+    if (tab === "track" && document.getElementById("track-id-input").value) refreshTracker();
 }
 
 function showStatus(elId, msg, isOk) {
@@ -1002,9 +993,7 @@ function changeZoom(delta) {
 }
 
 function useMyLocation() {
-    if (!navigator.geolocation) {
-        return alert("GPS not supported in this browser.");
-    }
+    if (!navigator.geolocation) return alert("GPS not supported in this browser.");
     navigator.geolocation.getCurrentPosition(function(pos) {
         jumpToPlace("My Live GPS Location", pos.coords.latitude, pos.coords.longitude, 16);
     }, function() {
@@ -1068,9 +1057,7 @@ async function handleBooking(e) {
                 body: JSON.stringify(payload)
             });
             var piData = await piRes.json();
-            if (!piRes.ok) {
-                throw new Error(piData.error || "Payment initialization failed.");
-            }
+            if (!piRes.ok) throw new Error(piData.error || "Payment initialization failed.");
             currentClientSecret = piData.clientSecret;
             currentPaymentIntentId = piData.paymentIntentId;
             var payBox = document.getElementById("stripe-payment-element");
@@ -1086,12 +1073,8 @@ async function handleBooking(e) {
         if (stripe && elements) {
             btn.textContent = "Processing Payment...";
             var result = await stripe.confirmPayment({ elements: elements, redirect: "if_required" });
-            if (result.error) {
-                throw new Error(result.error.message);
-            }
-            if (result.paymentIntent) {
-                payload.paymentIntentId = result.paymentIntent.id;
-            }
+            if (result.error) throw new Error(result.error.message);
+            if (result.paymentIntent) payload.paymentIntentId = result.paymentIntent.id;
         }
         btn.textContent = "Dispatching Queue Representative...";
         var saveRes = await fetch("/api/bookings", {
@@ -1100,9 +1083,7 @@ async function handleBooking(e) {
             body: JSON.stringify(payload)
         });
         var saveData = await saveRes.json();
-        if (!saveRes.ok) {
-            throw new Error(saveData.error || "Failed to save booking.");
-        }
+        if (!saveRes.ok) throw new Error(saveData.error || "Failed to save booking.");
         localStorage.setItem("fss_last_booking_id", saveData.id);
         localStorage.setItem("fss_last_pin", saveData.handoffPin);
         document.getElementById("track-id-input").value = saveData.id;
@@ -1117,24 +1098,18 @@ async function handleBooking(e) {
         showStatus("booking-status", err.message, false);
     } finally {
         btn.disabled = false;
-        if (!currentClientSecret) {
-            btn.textContent = "Proceed to Express Checkout";
-        }
+        if (!currentClientSecret) btn.textContent = "Proceed to Express Checkout";
     }
 }
 
 async function refreshTracker() {
     var id = document.getElementById("track-id-input").value.trim();
     var pin = document.getElementById("track-pin-input").value.trim();
-    if (!id || !pin) {
-        return showStatus("tracker-status", "Enter both Booking ID and your 4-digit Handoff PIN.", false);
-    }
+    if (!id || !pin) return showStatus("tracker-status", "Enter both Booking ID and your 4-digit Handoff PIN.", false);
     try {
         var res = await fetch("/api/bookings/" + id + "/track?pin=" + encodeURIComponent(pin));
         var data = await res.json();
-        if (!res.ok) {
-            throw new Error(data.error || "Unable to load reservation.");
-        }
+        if (!res.ok) throw new Error(data.error || "Unable to load reservation.");
         var b = data.booking;
         document.getElementById("tracker-active-box").classList.remove("hidden");
         document.getElementById("display-handoff-pin").textContent = b.handoff_pin;
@@ -1170,9 +1145,7 @@ async function cancelAndRefund() {
             body: JSON.stringify({ pin: pin })
         });
         var data = await res.json();
-        if (!res.ok) {
-            throw new Error(data.error || "Refund failed.");
-        }
+        if (!res.ok) throw new Error(data.error || "Refund failed.");
         var refText = data.refundId || "Processed";
         showStatus("tracker-status", "Reservation #" + id + " cancelled. Refund ID: " + refText, true);
         refreshTracker();
@@ -1229,9 +1202,7 @@ async function claimJob(bookingId) {
             body: JSON.stringify({ sitterName: sitterName, accessCode: accessCode, sitterStripeId: sitterStripeId })
         });
         var data = await res.json();
-        if (!res.ok) {
-            throw new Error(data.error || "Unable to claim job.");
-        }
+        if (!res.ok) throw new Error(data.error || "Unable to claim job.");
         openMission(bookingId, data.job.venue, data.job);
         loadJobs();
     } catch (err) {
@@ -1247,8 +1218,7 @@ function openMission(bookingId, venue, jobDetails) {
     if (jobDetails) {
         var cName = escapeHtml(jobDetails.client_name);
         var cPhone = escapeHtml(jobDetails.client_phone);
-        var cInfo = cName + ' (' + cPhone + ')';
-        html += '<div class="ledger-row"><span>Client Name &amp; Phone:</span><span>' + cInfo + '</span></div>';
+        html += '<div class="ledger-row"><span>Client Name &amp; Phone:</span><span>' + cName + ' (' + cPhone + ')</span></div>';
         html += '<div class="ledger-row"><span>Client Attire:</span><span>' + escapeHtml(jobDetails.appearance) + '</span></div>';
     }
     document.getElementById("mission-info").innerHTML = html;
@@ -1257,14 +1227,4 @@ function openMission(bookingId, venue, jobDetails) {
 
 function pushSitterUpdate(stage) {
     if (!activeMissionJobId) return;
-    var accessCode = document.getElementById("sitter-code-input").value.trim();
-    var handoffPin = document.getElementById("mission-pin-input").value.trim();
-    if (stage === "completed" && handoffPin.length !== 4) {
-        return showStatus("mission-status", "Enter the client's 4-digit Handoff PIN to complete the job.", false);
-    }
-    var sendPayload = async function(coordsStr) {
-        try {
-            var res = await fetch("/api/bookings/" + activeMissionJobId + "/sitter-update", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                
+    var accessCode = document.getElementById("sitter-code-input").
