@@ -1201,25 +1201,4 @@ function openMission(bookingId, venue, jobDetails) {
     var html = '<div class="ledger-row"><span>Active Job:</span><span>#' + bookingId + ' &mdash; ' + escapeHtml(venue) + '</span></div>';
     if (jobDetails) {
         html += '<div class="ledger-row"><span>Client Name &amp; Phone:</span><span>' + escapeHtml(jobDetails.client_name) + ' (' + escapeHtml(jobDetails.client_phone) + ')</span></div>';
-        html += '<div class="ledger-row"><span>Client Attire:</span><span>' + escapeHtml(jobDetails.appearance) + '</span></div>';
-    }
-    document.getElementById("mission-info").innerHTML = html;
-    box.scrollIntoView({ behavior: "smooth" });
-}
-
-function pushSitterUpdate(stage) {
-    if (!activeMissionJobId) return;
-    var accessCode = document.getElementById("sitter-code-input").value.trim();
-    var handoffPin = document.getElementById("mission-pin-input").value.trim();
-    if (stage === "completed" && handoffPin.length !== 4) {
-        return showStatus("mission-status", "Enter the client's 4-digit Handoff PIN to complete the job.", false);
-    }
-    var sendPayload = async function(coordsStr) {
-        try {
-            var res = await fetch("/api/bookings/" + activeMissionJobId + "/sitter-update", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ accessCode: accessCode, queueStage: stage, sitterCoords: coordsStr, handoffPin: handoffPin })
-            });
-            var data = await res.json();
-            if (!res.ok) throw
+        html += '<div class="ledger-row"><span>Client Att
