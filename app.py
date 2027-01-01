@@ -13,7 +13,6 @@ from google import genai
 
 app = Flask(__name__)
 
-# Secrets loaded strictly from Render Environment Variables
 stripe.api_key = os.environ.get("STRIPE_SECRET_KEY")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "pk_test_replace_with_your_key")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
