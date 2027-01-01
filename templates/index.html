@@ -58,7 +58,6 @@
             color: #FFFFFF;
             text-transform: uppercase;
             margin: 0;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.25);
         }
         .brand-sub {
             display: inline-block;
@@ -104,12 +103,10 @@
             text-transform: uppercase;
             border-radius: 10px;
             cursor: pointer;
-            transition: all 0.25s ease;
         }
         .tab-btn.active {
             background: linear-gradient(90deg, var(--royal-blue) 0%, var(--crimson) 100%);
             color: #FFFFFF;
-            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
         }
         .card {
             background: var(--surface);
@@ -157,13 +154,11 @@
             font-size: 14px;
             font-weight: 500;
             border-radius: 10px;
-            transition: all 0.2s;
         }
         input:focus, select:focus {
             outline: none;
             border-color: var(--royal-blue);
             background: #FFFFFF;
-            box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.12);
         }
         .ai-box {
             background: linear-gradient(135deg, #EFF6FF 0%, #FEF6E7 100%);
@@ -210,7 +205,6 @@
             border-radius: 2px 12px 12px 12px;
             font-size: 13px;
             max-width: 88%;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
         }
         .ai-row { display: flex; gap: 10px; }
         .ai-row input { margin-bottom: 0; }
@@ -261,7 +255,6 @@
             border-radius: 14px;
             overflow: hidden;
             border: 2px solid #CBD5E1;
-            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
             margin-bottom: 18px;
             background: #E8EAED;
         }
@@ -280,7 +273,6 @@
             margin-bottom: 0;
             padding: 6px 8px;
             font-size: 13px;
-            box-shadow: none !important;
         }
         .gmap-search-bar button {
             background: #1A73E8;
@@ -380,7 +372,6 @@
             letter-spacing: 1.5px;
             text-transform: uppercase;
             cursor: pointer;
-            transition: all 0.2s;
         }
         .btn-blue { background: linear-gradient(90deg, var(--royal-blue) 0%, var(--crimson) 100%); color: #FFFFFF; }
         .btn-emerald { background: linear-gradient(90deg, #065F46 0%, var(--emerald) 100%); color: #FFFFFF; }
@@ -522,7 +513,7 @@
                 <button type="button" class="ai-chip" onclick="quickAsk('How do sitters earn money and get paid?')">Sitter payouts</button>
             </div>
             <div class="ai-row">
-                <input type="text" id="ai-input" placeholder="Ask anything about pricing, tipping, GPS tracking, Handoff PINs, or founder Fateh Singh Sandhu..." onkeydown="if(event.key==='Enter'){event.preventDefault();askFSS();}">
+                <input type="text" id="ai-input" placeholder="Ask about pricing, tipping, GPS, Handoff PINs, or founder Fateh Singh Sandhu..." onkeydown="if(event.key==='Enter'){event.preventDefault();askFSS();}">
                 <button type="button" id="ask-btn" class="action-btn btn-blue" style="width: auto; white-space: nowrap; padding: 12px 18px;" onclick="askFSS()">Ask FSS</button>
             </div>
             <div id="ai-chat-log" class="ai-chat-log"></div>
@@ -804,7 +795,12 @@
 
 <script>
 var STRIPE_PUB_KEY = "{{ stripe_pub_key }}";
-var stripe = (typeof Stripe !== "undefined" && STRIPE_PUB_KEY && STRIPE_PUB_KEY.indexOf("replace") === -1) ? Stripe(STRIPE_PUB_KEY) : null;
+var stripe = null;
+if (typeof Stripe !== "undefined" && STRIPE_PUB_KEY) {
+    if (STRIPE_PUB_KEY.indexOf("replace") === -1) {
+        stripe = Stripe(STRIPE_PUB_KEY);
+    }
+}
 var elements = null;
 var currentClientSecret = null;
 var currentPaymentIntentId = null;
@@ -818,11 +814,19 @@ function switchTab(tab) {
         var t = allTabs[i];
         var panel = document.getElementById("panel-" + t);
         var btn = document.getElementById("tab-" + t);
-        if (panel) panel.classList.toggle("hidden", t !== tab);
-        if (btn) btn.classList.toggle("active", t === tab);
+        if (panel) {
+            panel.classList.toggle("hidden", t !== tab);
+        }
+        if (btn) {
+            btn.classList.toggle("active", t === tab);
+        }
     }
-    if (tab === "sitter") loadJobs();
-    if (tab === "track" && document.getElementById("track-id-input").value) refreshTracker();
+    if (tab === "sitter") {
+        loadJobs();
+    }
+    if (tab === "track" && document.getElementById("track-id-input").value) {
+        refreshTracker();
+    }
 }
 
 function showStatus(elId, msg, isOk) {
@@ -835,14 +839,18 @@ function showStatus(elId, msg, isOk) {
 
 function escapeHtml(str) {
     return String(str || "").replace(/[&<>"']/g, function(m) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m];
+        var map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
+        return map[m];
     });
 }
 
 function calcTotal() {
-    var rate = Math.max(20, parseFloat(document.getElementById("rate-input").value) || 0);
-    var hours = Math.max(0.5, parseFloat(document.getElementById("hours-input").value) || 0);
-    var tip = Math.max(0, parseFloat(document.getElementById("tip-input").value) || 0);
+    var rVal = parseFloat(document.getElementById("rate-input").value) || 0;
+    var hVal = parseFloat(document.getElementById("hours-input").value) || 0;
+    var tVal = parseFloat(document.getElementById("tip-input").value) || 0;
+    var rate = Math.max(20, rVal);
+    var hours = Math.max(0.5, hVal);
+    var tip = Math.max(0, tVal);
     var subtotal = rate * hours;
     var fee = subtotal * 0.20;
     var total = subtotal + tip;
@@ -874,7 +882,8 @@ async function askFSS() {
         });
         var data = await res.json();
         var reply = data.reply || "How can I assist with your queue today?";
-        chatHistory.push({ role: "user", content: msg }, { role: "assistant", content: reply });
+        chatHistory.push({ role: "user", content: msg });
+        chatHistory.push({ role: "assistant", content: reply });
         log.innerHTML += '<div class="ai-msg-bot">' + escapeHtml(reply) + '</div>';
         log.scrollTop = log.scrollHeight;
     } catch (err) {
@@ -922,6 +931,7 @@ function drawMap() {
     var startTileY = Math.floor((centerPxY - h / 2) / tileSize);
     var endTileY = Math.floor((centerPxY + h / 2) / tileSize);
     var maxTile = Math.pow(2, mapZoom);
+    var tileHost = "https://tile." + "openstreetmap.org/";
 
     for (var tx = startTileX; tx <= endTileX; tx++) {
         for (var ty = startTileY; ty <= endTileY; ty++) {
@@ -930,16 +940,17 @@ function drawMap() {
             var key = mapZoom + "/" + wrappedX + "/" + ty;
             var drawX = Math.round(w / 2 + (tx * tileSize - centerPxX));
             var drawY = Math.round(h / 2 + (ty * tileSize - centerPxY));
-            if (tileCache[key] && tileCache[key].complete && tileCache[key].naturalWidth > 0) {
-                ctx.drawImage(tileCache[key], drawX, drawY, tileSize, tileSize);
+            var cached = tileCache[key];
+            if (cached && cached.complete && cached.naturalWidth > 0) {
+                ctx.drawImage(cached, drawX, drawY, tileSize, tileSize);
             } else {
                 ctx.strokeStyle = "#CBD5E1";
                 ctx.strokeRect(drawX, drawY, tileSize, tileSize);
-                if (!tileCache[key]) {
+                if (!cached) {
                     var img = new Image();
                     img.crossOrigin = "anonymous";
                     img.onload = function() { drawMap(); };
-                    img.src = "https://openstreetmap.org" + mapZoom + "/" + wrappedX + "/" + ty + ".png";
+                    img.src = tileHost + mapZoom + "/" + wrappedX + "/" + ty + ".png";
                     tileCache[key] = img;
                 }
             }
@@ -968,7 +979,8 @@ function drawMap() {
     ctx.fillRect(10, h - 36, Math.min(w - 20, 470), 26);
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText("PIN: " + mapLabel + " (" + mapLat.toFixed(4) + ", " + mapLng.toFixed(4) + ")", 18, h - 19);
+    var pinTxt = "PIN: " + mapLabel + " (" + mapLat.toFixed(4) + ", " + mapLng.toFixed(4) + ")";
+    ctx.fillText(pinTxt, 18, h - 19);
 }
 
 function jumpToPlace(name, lat, lng, zoom) {
@@ -990,7 +1002,9 @@ function changeZoom(delta) {
 }
 
 function useMyLocation() {
-    if (!navigator.geolocation) return alert("GPS not supported in this browser.");
+    if (!navigator.geolocation) {
+        return alert("GPS not supported in this browser.");
+    }
     navigator.geolocation.getCurrentPosition(function(pos) {
         jumpToPlace("My Live GPS Location", pos.coords.latitude, pos.coords.longitude, 16);
     }, function() {
@@ -1004,8 +1018,9 @@ async function searchGlobalPlaces() {
     if (!q) return;
     box.style.display = "block";
     box.innerHTML = '<div class="gmap-result-item">Searching worldwide...</div>';
+    var searchBase = "https://nominatim." + "openstreetmap.org/search?format=json&limit=5&q=";
     try {
-        var res = await fetch("https://openstreetmap.org" + encodeURIComponent(q));
+        var res = await fetch(searchBase + encodeURIComponent(q));
         var places = await res.json();
         if (!places.length) {
             box.innerHTML = '<div class="gmap-result-item">No results found.</div>';
@@ -1013,7 +1028,9 @@ async function searchGlobalPlaces() {
         }
         box.innerHTML = places.map(function(p) {
             var safeName = escapeHtml(p.display_name).replace(/'/g, "");
-            return '<div class="gmap-result-item" onclick="selectPlace(\'' + safeName + '\', ' + p.lat + ', ' + p.lon + ')">' + escapeHtml(p.display_name) + '</div>';
+            return '<div class="gmap-result-item" onclick="selectPlace(\'' +
+                safeName + '\', ' + p.lat + ', ' + p.lon + ')">' +
+                escapeHtml(p.display_name) + '</div>';
         }).join("");
     } catch (e) {
         box.innerHTML = '<div class="gmap-result-item">Search error. Try again.</div>';
@@ -1029,6 +1046,7 @@ async function handleBooking(e) {
     e.preventDefault();
     var btn = document.getElementById("submit-btn");
     btn.disabled = true;
+    var payRadio = document.querySelector("input[name='payment_method']:checked");
     var payload = {
         clientName: document.getElementById("client-name").value.trim(),
         clientPhone: document.getElementById("client-phone").value.trim(),
@@ -1038,7 +1056,7 @@ async function handleBooking(e) {
         hourlyRate: parseFloat(document.getElementById("rate-input").value),
         hours: parseFloat(document.getElementById("hours-input").value),
         tip: parseFloat(document.getElementById("tip-input").value) || 0,
-        paymentMethod: document.querySelector("input[name='payment_method']:checked").value,
+        paymentMethod: payRadio ? payRadio.value : "Apple Pay",
         coords: document.getElementById("lat-input").value + ", " + document.getElementById("lng-input").value
     };
     try {
@@ -1050,7 +1068,9 @@ async function handleBooking(e) {
                 body: JSON.stringify(payload)
             });
             var piData = await piRes.json();
-            if (!piRes.ok) throw new Error(piData.error || "Payment initialization failed.");
+            if (!piRes.ok) {
+                throw new Error(piData.error || "Payment initialization failed.");
+            }
             currentClientSecret = piData.clientSecret;
             currentPaymentIntentId = piData.paymentIntentId;
             var payBox = document.getElementById("stripe-payment-element");
@@ -1066,8 +1086,12 @@ async function handleBooking(e) {
         if (stripe && elements) {
             btn.textContent = "Processing Payment...";
             var result = await stripe.confirmPayment({ elements: elements, redirect: "if_required" });
-            if (result.error) throw new Error(result.error.message);
-            if (result.paymentIntent) payload.paymentIntentId = result.paymentIntent.id;
+            if (result.error) {
+                throw new Error(result.error.message);
+            }
+            if (result.paymentIntent) {
+                payload.paymentIntentId = result.paymentIntent.id;
+            }
         }
         btn.textContent = "Dispatching Queue Representative...";
         var saveRes = await fetch("/api/bookings", {
@@ -1076,7 +1100,9 @@ async function handleBooking(e) {
             body: JSON.stringify(payload)
         });
         var saveData = await saveRes.json();
-        if (!saveRes.ok) throw new Error(saveData.error || "Failed to save booking.");
+        if (!saveRes.ok) {
+            throw new Error(saveData.error || "Failed to save booking.");
+        }
         localStorage.setItem("fss_last_booking_id", saveData.id);
         localStorage.setItem("fss_last_pin", saveData.handoffPin);
         document.getElementById("track-id-input").value = saveData.id;
@@ -1084,24 +1110,31 @@ async function handleBooking(e) {
         currentClientSecret = null;
         elements = null;
         document.getElementById("stripe-payment-element").style.display = "none";
-        showStatus("booking-status", "Confirmed! Booking #" + saveData.id + " | Handoff PIN: " + saveData.handoffPin + ". Opening Live Tracker...", true);
+        var okMsg = "Confirmed! Booking #" + saveData.id + " | Handoff PIN: " + saveData.handoffPin + ". Opening Live Tracker...";
+        showStatus("booking-status", okMsg, true);
         setTimeout(function() { switchTab("track"); }, 1400);
     } catch (err) {
         showStatus("booking-status", err.message, false);
     } finally {
         btn.disabled = false;
-        if (!currentClientSecret) btn.textContent = "Proceed to Express Checkout";
+        if (!currentClientSecret) {
+            btn.textContent = "Proceed to Express Checkout";
+        }
     }
 }
 
 async function refreshTracker() {
     var id = document.getElementById("track-id-input").value.trim();
     var pin = document.getElementById("track-pin-input").value.trim();
-    if (!id || !pin) return showStatus("tracker-status", "Enter both Booking ID and your 4-digit Handoff PIN.", false);
+    if (!id || !pin) {
+        return showStatus("tracker-status", "Enter both Booking ID and your 4-digit Handoff PIN.", false);
+    }
     try {
         var res = await fetch("/api/bookings/" + id + "/track?pin=" + encodeURIComponent(pin));
         var data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Unable to load reservation.");
+        if (!res.ok) {
+            throw new Error(data.error || "Unable to load reservation.");
+        }
         var b = data.booking;
         document.getElementById("tracker-active-box").classList.remove("hidden");
         document.getElementById("display-handoff-pin").textContent = b.handoff_pin;
@@ -1111,12 +1144,15 @@ async function refreshTracker() {
         for (var i = 0; i < stepIds.length; i++) {
             document.getElementById(stepIds[i]).classList.toggle("active", i + 1 <= currentStep);
         }
+        var sitterLabel = escapeHtml(b.sitter_name || "Matching nearby FSS rep...");
+        var gpsLabel = escapeHtml(b.sitter_coords || "Waiting for sitter GPS broadcast");
+        var totalStr = USD + Number(b.total_paid).toFixed(2);
         document.getElementById("tracker-details-box").innerHTML =
             '<div class="ledger-row"><span>Venue:</span><span>' + escapeHtml(b.venue) + '</span></div>' +
             '<div class="ledger-row"><span>Status:</span><span style="text-transform:uppercase; color:var(--royal-blue);">' + escapeHtml(b.status) + '</span></div>' +
-            '<div class="ledger-row"><span>Assigned Representative:</span><span>' + escapeHtml(b.sitter_name || "Matching nearby FSS rep...") + '</span></div>' +
-            '<div class="ledger-row"><span>Live Sitter GPS:</span><span>' + escapeHtml(b.sitter_coords || "Waiting for sitter GPS broadcast") + '</span></div>' +
-            '<div class="ledger-row total"><span>Total Paid:</span><span>' + USD + Number(b.total_paid).toFixed(2) + '</span></div>';
+            '<div class="ledger-row"><span>Assigned Representative:</span><span>' + sitterLabel + '</span></div>' +
+            '<div class="ledger-row"><span>Live Sitter GPS:</span><span>' + gpsLabel + '</span></div>' +
+            '<div class="ledger-row total"><span>Total Paid:</span><span>' + totalStr + '</span></div>';
         document.getElementById("tracker-status").style.display = "none";
     } catch (err) {
         showStatus("tracker-status", err.message, false);
@@ -1134,8 +1170,11 @@ async function cancelAndRefund() {
             body: JSON.stringify({ pin: pin })
         });
         var data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Refund failed.");
-        showStatus("tracker-status", "Reservation #" + id + " cancelled. Refund ID: " + (data.refundId || "Processed"), true);
+        if (!res.ok) {
+            throw new Error(data.error || "Refund failed.");
+        }
+        var refText = data.refundId || "Processed";
+        showStatus("tracker-status", "Reservation #" + id + " cancelled. Refund ID: " + refText, true);
         refreshTracker();
     } catch (err) {
         showStatus("tracker-status", err.message, false);
@@ -1153,19 +1192,23 @@ async function loadJobs() {
             return;
         }
         container.innerHTML = bookings.map(function(b) {
-            var sitterTakeHome = (Number(b.hours) * Number(b.hourly_rate) * 0.80) + Number(b.tip || 0);
+            var takeHome = (Number(b.hours) * Number(b.hourly_rate) * 0.80) + Number(b.tip || 0);
             var isPending = b.status === "pending";
-            var badgeClass = b.status === "completed" ? "completed" : (b.status === "cancelled" ? "cancelled" : (isPending ? "" : "claimed"));
+            var badgeClass = "";
+            if (b.status === "completed") badgeClass = "completed";
+            else if (b.status === "cancelled") badgeClass = "cancelled";
+            else if (!isPending) badgeClass = "claimed";
             var safeVenue = escapeHtml(b.venue).replace(/'/g, "");
             var actionBtn = isPending
                 ? '<button type="button" class="action-btn btn-emerald" style="padding:10px 16px;" onclick="claimJob(' + b.id + ')">Claim Job</button>'
                 : '<button type="button" class="preset-btn" onclick="openMission(' + b.id + ', \'' + safeVenue + '\')">Open Controls</button>';
+            var rateLine = escapeHtml(b.location_details || "") + " &bull; " + b.hours + " hrs @ " +
+                USD + Number(b.hourly_rate).toFixed(0) + "/hr + " + USD + Number(b.tip || 0).toFixed(0) + " tip";
             return '<div class="job-card"><div>' +
                 '<div style="font-weight:800; font-size:15px; color:var(--obsidian);">#' + b.id + ' &bull; ' + escapeHtml(b.venue) +
                 '<span class="job-badge ' + badgeClass + '" style="margin-left:8px;">' + escapeHtml(b.status) + '</span></div>' +
-                '<div style="font-size:12.5px; color:var(--muted); margin-top:3px;">' + escapeHtml(b.location_details || "") +
-                ' &bull; ' + b.hours + ' hrs @ ' + USD + Number(b.hourly_rate).toFixed(0) + '/hr + ' + USD + Number(b.tip || 0).toFixed(0) + ' tip</div>' +
-                '<div class="payout-pill">Your Net Payout (80% + 100% Tip): ' + USD + sitterTakeHome.toFixed(2) + '</div>' +
+                '<div style="font-size:12.5px; color:var(--muted); margin-top:3px;">' + rateLine + '</div>' +
+                '<div class="payout-pill">Your Net Payout (80% + 100% Tip): ' + USD + takeHome.toFixed(2) + '</div>' +
                 '</div><div>' + actionBtn + '</div></div>';
         }).join("");
     } catch (err) {
@@ -1186,7 +1229,9 @@ async function claimJob(bookingId) {
             body: JSON.stringify({ sitterName: sitterName, accessCode: accessCode, sitterStripeId: sitterStripeId })
         });
         var data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Unable to claim job.");
+        if (!res.ok) {
+            throw new Error(data.error || "Unable to claim job.");
+        }
         openMission(bookingId, data.job.venue, data.job);
         loadJobs();
     } catch (err) {
@@ -1200,5 +1245,4 @@ function openMission(bookingId, venue, jobDetails) {
     box.classList.remove("hidden");
     var html = '<div class="ledger-row"><span>Active Job:</span><span>#' + bookingId + ' &mdash; ' + escapeHtml(venue) + '</span></div>';
     if (jobDetails) {
-        html += '<div class="ledger-row"><span>Client Name &amp; Phone:</span><span>' + escapeHtml(jobDetails.client_name) + ' (' + escapeHtml(jobDetails.client_phone) + ')</span></div>';
-        html += '<div class="ledger-row"><span>Client Att
+        var cInfo = escapeHtml(jobDetails.client_name) + ' (' + escape
