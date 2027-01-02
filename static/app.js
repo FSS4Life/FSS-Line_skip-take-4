@@ -120,6 +120,7 @@ function drawMap() {
     var startTileY = Math.floor((centerPxY - h / 2) / tileSize);
     var endTileY = Math.floor((centerPxY + h / 2) / tileSize);
     var maxTile = Math.pow(2, mapZoom);
+    var tileHost = "https://tile." + "openstreetmap.org/";
 
     for (var tx = startTileX; tx <= endTileX; tx++) {
         for (var ty = startTileY; ty <= endTileY; ty++) {
@@ -138,7 +139,7 @@ function drawMap() {
                     var img = new Image();
                     img.crossOrigin = "anonymous";
                     img.onload = function() { drawMap(); };
-                    img.src = "https://openstreetmap.org" + mapZoom + "/" + wrappedX + "/" + ty + ".png";
+                    img.src = tileHost + mapZoom + "/" + wrappedX + "/" + ty + ".png";
                     tileCache[key] = img;
                 }
             }
@@ -203,9 +204,9 @@ async function searchGlobalPlaces() {
     if (!q) return;
     box.style.display = "block";
     box.innerHTML = '<div class="gmap-result-item">Searching worldwide...</div>';
-    var url = "https://openstreetmap.org" + encodeURIComponent(q);
+    var searchBase = "https://nominatim." + "openstreetmap.org/search?format=json&limit=5&q=";
     try {
-        var res = await fetch(url);
+        var res = await fetch(searchBase + encodeURIComponent(q));
         var places = await res.json();
         if (!places.length) {
             box.innerHTML = '<div class="gmap-result-item">No results found.</div>';
@@ -349,4 +350,184 @@ async function loadJobs() {
         var data = await res.json();
         var bookings = data.bookings || [];
         if (!bookings.length) {
-            container
+            container.innerHTML = '<p style="color:var(--muted); font-size:13px;">No queue requests posted yet.</p>';
+            return;
+        }
+        container.innerHTML = bookings.map(function(b) {
+            var takeHome = (Number(b.hours) * Number(b.hourly_rate) * 0.80) + Number(b.tip || 0);
+            var isPending = b.status === "pending";
+            var badgeClass = b.status === "completed" ? "completed" : (b.status === "cancelled" ? "cancelled" : (isPending ? "" : "claimed"));
+            var safeVenue = escapeHtml(b.venue).replace(/'/g, "");
+            var actionBtn = isPending
+                ? '<button type="button" class="action-btn btn-emerald" style="padding:10px 16px;" onclick="claimJob(' + b.id + ')">Claim Job</button>'
+                : '<button type="button" class="preset-btn" onclick="openMission(' + b.id + ', \'' + safeVenue + '\')">Open Controls</button>';
+            return '<div class="job-card"><div>' +
+                '<div style="font-weight:800; font-size:15px; color:var(--obsidian);">#' + b.id + ' &bull; ' + escapeHtml(b.venue) +
+                '<span class="job-badge ' + badgeClass + '" style="margin-left:8px;">' + escapeHtml(b.status) + '</span></div>' +
+                '<div style="font-size:12.5px; color:var(--muted); margin-top:3px;">' + escapeHtml(b.location_details || "") +
+                ' &bull; ' + b.hours + ' hrs @ ' + USD + Number(b.hourly_rate).toFixed(0) + '/hr + ' + USD + Number(b.tip || 0).toFixed(0) + ' tip</div>' +
+                '<div class="payout-pill">Your Net Payout (80% + 100% Tip): ' + USD + takeHome.toFixed(2) + '</div>' +
+                '</div><div>' + actionBtn + '</div></div>';
+        }).join("");
+    } catch (err) {
+        container.innerHTML = '<p style="color:var(--crimson);">Failed to load jobs.</p>';
+    }
+}
+
+async function claimJob(bookingId) {
+    var sitterName = document.getElementById("sitter-name-input").value.trim();
+    var accessCode = document.getElementById("sitter-code-input").value.trim();
+    var sitterStripeId = document.getElementById("sitter-acct-input").value.trim();
+    if (!sitterName) return alert("Enter your Sitter Name at the top of the board first.");
+    if (!accessCode) return alert("Enter your Partner Invite Code (e.g., FSS2026).");
+    try {
+        var res = await fetch("/api/bookings/" + bookingId + "/accept", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sitterName: sitterName, accessCode: accessCode, sitterStripeId: sitterStripeId })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to claim job.");
+        openMission(bookingId, data.job.venue, data.job);
+        loadJobs();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+function openMission(bookingId, venue, jobDetails) {
+    activeMissionJobId = bookingId;
+    var box = document.getElementById("sitter-mission-box");
+    box.classList.remove("hidden");
+    var html = '<div class="ledger-row"><span>Active Job:</span><span>#' + bookingId + ' &mdash; ' + escapeHtml(venue) + '</span></div>';
+    if (jobDetails) {
+        html += '<div class="ledger-row"><span>Client Name &amp; Phone:</span><span>' + escapeHtml(jobDetails.client_name) + ' (' + escapeHtml(jobDetails.client_phone) + ')</span></div>';
+        html += '<div class="ledger-row"><span>Client Attire:</span><span>' + escapeHtml(jobDetails.appearance) + '</span></div>';
+    }
+    document.getElementById("mission-info").innerHTML = html;
+    box.scrollIntoView({ behavior: "smooth" });
+}
+
+function pushSitterUpdate(stage) {
+    if (!activeMissionJobId) return;
+    var accessCode = document.getElementById("sitter-code-input").value.trim();
+    var handoffPin = document.getElementById("mission-pin-input").value.trim();
+    if (stage === "completed" && handoffPin.length !== 4) {
+        return showStatus("mission-status", "Enter the client's 4-digit Handoff PIN to complete the job.", false);
+    }
+    var sendPayload = async function(coordsStr) {
+        try {
+            var res = await fetch("/api/bookings/" + activeMissionJobId + "/sitter-update", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ accessCode: accessCode, queueStage: stage, sitterCoords: coordsStr, handoffPin: handoffPin })
+            });
+            var data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Update failed.");
+            showStatus("mission-status", 'Status updated to "' + stage.replace("_", " ").toUpperCase() + '"' + (coordsStr ? " with live GPS!" : "!"), true);
+            loadJobs();
+        } catch (err) {
+            showStatus("mission-status", err.message, false);
+        }
+    };
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            function(pos) { sendPayload(pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5)); },
+            function() { sendPayload(""); }
+        );
+    } else {
+        sendPayload("");
+    }
+}
+
+async function startOnboarding() {
+    var accessCode = document.getElementById("invite-code-input").value.trim();
+    try {
+        var res = await fetch("/api/onboard-sitter", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessCode: accessCode })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Onboarding failed.");
+        if (data.accountId) localStorage.setItem("fss_sitter_acct", data.accountId);
+        window.location.href = data.url;
+    } catch (err) {
+        showStatus("onboard-status", err.message, false);
+    }
+}
+
+async function loadAdminPanel() {
+    var adminCode = document.getElementById("admin-code-input").value.trim();
+    try {
+        var res = await fetch("/api/admin/overview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ adminCode: adminCode })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Access denied.");
+        document.getElementById("admin-status").style.display = "none";
+        document.getElementById("admin-dashboard-content").classList.remove("hidden");
+        document.getElementById("adm-gross").textContent = USD + Number(data.metrics.grossVolume).toFixed(2);
+        document.getElementById("adm-rev").textContent = USD + Number(data.metrics.platformRevenue).toFixed(2);
+        document.getElementById("adm-sitters").textContent = USD + Number(data.metrics.sitterPayouts).toFixed(2);
+        document.getElementById("adm-count").textContent = data.metrics.activeOrCompleted;
+        document.getElementById("admin-bookings-list").innerHTML = (data.bookings || []).map(function(b) {
+            var actionHtml = b.status !== "cancelled"
+                ? '<button type="button" class="action-btn btn-crimson" style="width:auto; padding:8px 14px;" onclick="adminRefund(' + b.id + ')">Force Refund</button>'
+                : '<span class="job-badge cancelled">Refunded</span>';
+            return '<div class="job-card"><div><strong>#' + b.id + ' &bull; ' + escapeHtml(b.venue) + '</strong> (' + escapeHtml(b.client_name) + ')<br>' +
+                '<span style="font-size:12px; color:var(--muted);">Total: ' + USD + Number(b.total_paid).toFixed(2) +
+                ' | PIN: <strong>' + escapeHtml(b.handoff_pin || "N/A") + '</strong> | Status: <strong>' + escapeHtml(b.status) + '</strong></span></div>' +
+                actionHtml + '</div>';
+        }).join("");
+    } catch (err) {
+        showStatus("admin-status", err.message, false);
+    }
+}
+
+async function adminRefund(bookingId) {
+    var adminCode = document.getElementById("admin-code-input").value.trim();
+    if (!confirm("Issue an admin Stripe refund for Booking #" + bookingId + "?")) return;
+    try {
+        var res = await fetch("/api/admin/refund/" + bookingId, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ adminCode: adminCode })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Refund failed.");
+        alert("Refund processed! Stripe Refund ID: " + (data.refundId || "Database marked cancelled"));
+        loadAdminPanel();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+window.addEventListener("DOMContentLoaded", function() {
+    var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("acct")) localStorage.setItem("fss_sitter_acct", urlParams.get("acct"));
+    var savedAcct = localStorage.getItem("fss_sitter_acct");
+    if (savedAcct) document.getElementById("sitter-acct-input").value = savedAcct;
+    var savedBookingId = localStorage.getItem("fss_last_booking_id");
+    var savedPin = localStorage.getItem("fss_last_pin");
+    if (savedBookingId && savedPin) {
+        document.getElementById("track-id-input").value = savedBookingId;
+        document.getElementById("track-pin-input").value = savedPin;
+    }
+    var canvas = document.getElementById("gmap-canvas");
+    if (canvas) {
+        canvas.addEventListener("click", function(e) {
+            var rect = canvas.getBoundingClientRect();
+            var clickX = (e.clientX - rect.left) * (canvas.width / rect.width);
+            var clickY = (e.clientY - rect.top) * (canvas.height / rect.height);
+            var centerTile = latLngToTile(mapLat, mapLng, mapZoom);
+            var newTileX = centerTile.x + (clickX - canvas.width / 2) / 256;
+            var newTileY = centerTile.y + (clickY - canvas.height / 2) / 256;
+            var coords = tileToLatLng(newTileX, newTileY, mapZoom);
+            jumpToPlace("Custom Dropped Pin", coords.lat, coords.lng, mapZoom);
+        });
+    }
+    drawMap();
+});
