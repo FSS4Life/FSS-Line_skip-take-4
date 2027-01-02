@@ -1,799 +1,352 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SKIP-LINE BY FSS | Bespoke Queue Concierge</title>
-    <script src="https://stripe.com"></script>
-    <style>
-        :root {
-            --camel: #D4A359;
-            --camel-light: #FEF6E7;
-            --royal-blue: #1D4ED8;
-            --royal-blue-dark: #1E3A8A;
-            --crimson: #E11D48;
-            --crimson-dark: #BE123C;
-            --emerald: #059669;
-            --obsidian: #0F172A;
-            --surface: #FFFFFF;
-            --muted: #475569;
-        }
-        * { box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #FEF6E7 0%, #EFF6FF 50%, #FFF1F2 100%);
-            color: var(--obsidian);
-            margin: 0;
-            padding: 0;
-            line-height: 1.6;
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-        }
-        .heritage-stripe {
-            height: 9px;
-            width: 100%;
-            background: repeating-linear-gradient(
-                90deg,
-                #D4A359 0px, #D4A359 32px,
-                #1D4ED8 32px, #1D4ED8 42px,
-                #FFFFFF 42px, #FFFFFF 48px,
-                #E11D48 48px, #E11D48 56px,
-                #FFFFFF 56px, #FFFFFF 62px,
-                #0F172A 62px, #0F172A 70px
-            );
-        }
-        .navbar {
-            background: linear-gradient(120deg, #0F172A 0%, #1E3A8A 60%, #9F1239 100%);
-            padding: 26px 32px;
-            text-align: center;
-            color: #FFFFFF;
-            box-shadow: 0 6px 20px rgba(29, 78, 216, 0.2);
-        }
-        .brand {
-            font-family: Georgia, 'Times New Roman', serif;
-            font-size: 30px;
-            font-weight: 700;
-            letter-spacing: 3.5px;
-            color: #FFFFFF;
-            text-transform: uppercase;
-            margin: 0;
-        }
-        .brand-sub {
-            display: inline-block;
-            background: var(--camel);
-            color: var(--obsidian);
-            font-size: 11px;
-            letter-spacing: 2.2px;
-            text-transform: uppercase;
-            font-weight: 800;
-            padding: 4px 14px;
-            border-radius: 20px;
-            margin-top: 8px;
-        }
-        .container {
-            max-width: 860px;
-            width: 100%;
-            margin: 30px auto;
-            padding: 0 20px;
-            flex: 1;
-        }
-        .tabs {
-            display: flex;
-            background: var(--surface);
-            padding: 6px;
-            border-radius: 14px;
-            margin-bottom: 26px;
-            box-shadow: 0 8px 25px rgba(15, 23, 42, 0.08);
-            border: 2px solid var(--royal-blue);
-            gap: 4px;
-            flex-wrap: wrap;
-        }
-        .tab-btn {
-            flex: 1;
-            min-width: 130px;
-            text-align: center;
-            padding: 12px 10px;
-            background: transparent;
-            color: var(--royal-blue);
-            border: none;
-            font-weight: 800;
-            font-size: 11px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            border-radius: 10px;
-            cursor: pointer;
-        }
-        .tab-btn.active {
-            background: linear-gradient(90deg, var(--royal-blue) 0%, var(--crimson) 100%);
-            color: #FFFFFF;
-        }
-        .card {
-            background: var(--surface);
-            padding: 28px;
-            margin-bottom: 24px;
-            border-radius: 16px;
-            border: 1px solid #E2E8F0;
-            border-top: 5px solid var(--royal-blue);
-            box-shadow: 0 12px 32px rgba(29, 78, 216, 0.07);
-        }
-        .card h3 {
-            font-family: Georgia, 'Times New Roman', serif;
-            margin-top: 0;
-            margin-bottom: 18px;
-            font-size: 21px;
-            font-weight: 700;
-            color: var(--royal-blue-dark);
-            border-bottom: 2px solid var(--camel-light);
-            padding-bottom: 10px;
-        }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-        @media (max-width: 680px) {
-            .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
-            .card { padding: 20px; }
-        }
-        label {
-            display: block;
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 1.1px;
-            text-transform: uppercase;
-            color: var(--royal-blue-dark);
-            margin-bottom: 6px;
-        }
-        input, select {
-            width: 100%;
-            padding: 12px 14px;
-            margin-bottom: 16px;
-            border: 2px solid #E2E8F0;
-            background: #F8FAFC;
-            color: var(--obsidian);
-            font-family: inherit;
-            font-size: 14px;
-            font-weight: 500;
-            border-radius: 10px;
-        }
-        input:focus, select:focus {
-            outline: none;
-            border-color: var(--royal-blue);
-            background: #FFFFFF;
-        }
-        .ai-box {
-            background: linear-gradient(135deg, #EFF6FF 0%, #FEF6E7 100%);
-            border: 2px solid var(--royal-blue);
-            border-radius: 14px;
-            padding: 18px;
-            margin-bottom: 24px;
-        }
-        .ai-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-        .ai-chip {
-            background: #FFFFFF;
-            border: 1px solid #BFDBFE;
-            color: var(--royal-blue-dark);
-            border-radius: 14px;
-            padding: 4px 10px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .ai-chip:hover { background: var(--royal-blue); color: #FFFFFF; }
-        .ai-chat-log {
-            max-height: 200px;
-            overflow-y: auto;
-            margin-top: 12px;
-            display: none;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .ai-msg-user {
-            align-self: flex-end;
-            background: var(--royal-blue);
-            color: #FFFFFF;
-            padding: 8px 13px;
-            border-radius: 12px 12px 2px 12px;
-            font-size: 13px;
-            max-width: 82%;
-        }
-        .ai-msg-bot {
-            align-self: flex-start;
-            background: #FFFFFF;
-            border-left: 4px solid var(--crimson);
-            color: var(--obsidian);
-            padding: 10px 14px;
-            border-radius: 2px 12px 12px 12px;
-            font-size: 13px;
-            max-width: 88%;
-        }
-        .ai-row { display: flex; gap: 10px; }
-        .ai-row input { margin-bottom: 0; }
-        .pay-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
-        @media (max-width: 600px) { .pay-grid { grid-template-columns: repeat(2, 1fr); } }
-        .pay-option input[type="radio"] { display: none; }
-        .pay-option label {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 12px 8px;
-            border: 2px solid #CBD5E1;
-            background: #F8FAFC;
-            color: var(--obsidian);
-            cursor: pointer;
-            margin-bottom: 0;
-            font-size: 12px;
-            font-weight: 800;
-            border-radius: 10px;
-        }
-        .pay-option input[type="radio"]:checked + label {
-            background: linear-gradient(135deg, var(--royal-blue) 0%, var(--crimson) 100%);
-            color: #FFFFFF;
-            border-color: transparent;
-        }
-        .ledger-box {
-            background: linear-gradient(135deg, #FEF6E7 0%, #EFF6FF 100%);
-            border: 2px solid var(--camel);
-            border-left: 6px solid var(--crimson);
-            border-radius: 12px;
-            padding: 18px 20px;
-            margin-bottom: 22px;
-            font-size: 14px;
-        }
-        .ledger-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 600; }
-        .ledger-row.total {
-            border-top: 2px dashed var(--camel);
-            padding-top: 10px;
-            margin-top: 10px;
-            margin-bottom: 0;
-            font-weight: 800;
-            font-size: 16px;
-            color: var(--royal-blue);
-        }
-        .gmap-wrapper {
-            position: relative;
-            width: 100%;
-            border-radius: 14px;
-            overflow: hidden;
-            border: 2px solid #CBD5E1;
-            margin-bottom: 18px;
-            background: #E8EAED;
-        }
-        .gmap-search-wrap { position: absolute; top: 12px; left: 12px; right: 56px; z-index: 10; }
-        .gmap-search-bar {
-            display: flex;
-            background: #FFFFFF;
-            border-radius: 24px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.22);
-            padding: 4px 8px 4px 16px;
-            align-items: center;
-        }
-        .gmap-search-bar input {
-            border: none;
-            background: transparent;
-            margin-bottom: 0;
-            padding: 6px 8px;
-            font-size: 13px;
-        }
-        .gmap-search-bar button {
-            background: #1A73E8;
-            color: #FFFFFF;
-            border: none;
-            border-radius: 18px;
-            padding: 6px 14px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .gmap-results {
-            background: #FFFFFF;
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.2);
-            margin-top: 6px;
-            max-height: 185px;
-            overflow-y: auto;
-            display: none;
-        }
-        .gmap-result-item {
-            padding: 10px 14px;
-            font-size: 12px;
-            color: #202124;
-            border-bottom: 1px solid #F1F3F4;
-            cursor: pointer;
-        }
-        .gmap-result-item:hover { background: #E8F0FE; color: #1A73E8; }
-        .gmap-zoom-controls {
-            position: absolute;
-            right: 12px;
-            bottom: 48px;
-            z-index: 10;
-            display: flex;
-            flex-direction: column;
-            background: #FFFFFF;
-            border-radius: 8px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.22);
-            overflow: hidden;
-        }
-        .gmap-zoom-btn {
-            width: 34px;
-            height: 34px;
-            border: none;
-            background: #FFFFFF;
-            color: #3C4043;
-            font-size: 18px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .gmap-zoom-btn:first-child { border-bottom: 1px solid #DADCE0; }
-        .gmap-gps-btn {
-            position: absolute;
-            right: 12px;
-            bottom: 126px;
-            z-index: 10;
-            width: 34px;
-            height: 34px;
-            border-radius: 8px;
-            border: none;
-            background: #FFFFFF;
-            color: #1A73E8;
-            font-size: 16px;
-            font-weight: 800;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.22);
-            cursor: pointer;
-        }
-        .gmap-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-        .preset-btn {
-            background: #FFFFFF;
-            color: #3C4043;
-            border: 1px solid #DADCE0;
-            padding: 6px 12px;
-            border-radius: 16px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .preset-btn:hover { background: #E8F0FE; color: #1A73E8; border-color: #1A73E8; }
-        #gmap-canvas { width: 100%; height: 350px; display: block; cursor: crosshair; }
-        #stripe-payment-element {
-            margin: 18px 0;
-            padding: 16px;
-            background: #F8FAFC;
-            border: 2px solid var(--royal-blue);
-            border-radius: 12px;
-            display: none;
-        }
-        .action-btn {
-            width: 100%;
-            padding: 14px 18px;
-            border: none;
-            border-radius: 12px;
-            font-family: inherit;
-            font-size: 12.5px;
-            font-weight: 800;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-            cursor: pointer;
-        }
-        .btn-blue { background: linear-gradient(90deg, var(--royal-blue) 0%, var(--crimson) 100%); color: #FFFFFF; }
-        .btn-emerald { background: linear-gradient(90deg, #065F46 0%, var(--emerald) 100%); color: #FFFFFF; }
-        .btn-crimson { background: var(--crimson); color: #FFFFFF; }
-        .btn-dark { background: var(--obsidian); color: #FFFFFF; }
-        .job-card {
-            background: #F8FAFC;
-            border: 2px solid #CBD5E1;
-            border-left: 5px solid var(--royal-blue);
-            border-radius: 12px;
-            padding: 16px 18px;
-            margin-bottom: 14px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 14px;
-            flex-wrap: wrap;
-        }
-        .payout-pill {
-            display: inline-block;
-            background: #D1FAE5;
-            color: #065F46;
-            font-weight: 800;
-            font-size: 12px;
-            padding: 4px 10px;
-            border-radius: 8px;
-            margin-top: 4px;
-        }
-        .job-badge {
-            display: inline-block;
-            padding: 3px 10px;
-            border-radius: 12px;
-            font-size: 11px;
-            font-weight: 800;
-            text-transform: uppercase;
-            background: #FEF3C7;
-            color: #92400E;
-        }
-        .job-badge.claimed { background: #DBEAFE; color: #1E40AF; }
-        .job-badge.completed { background: #D1FAE5; color: #065F46; }
-        .job-badge.cancelled { background: #FFE4E6; color: #BE123C; }
-        .pin-banner {
-            background: #0F172A;
-            color: #FFFFFF;
-            padding: 18px;
-            border-radius: 12px;
-            border: 2px solid var(--camel);
-            text-align: center;
-            margin-bottom: 16px;
-        }
-        .pin-code {
-            font-size: 32px;
-            font-weight: 900;
-            letter-spacing: 8px;
-            color: #FDE68A;
-            font-family: monospace;
-        }
-        .stage-steps {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 8px;
-            margin: 14px 0;
-        }
-        .stage-step {
-            padding: 10px 6px;
-            border-radius: 8px;
-            text-align: center;
-            font-size: 11px;
-            font-weight: 800;
-            background: #E2E8F0;
-            color: #475569;
-        }
-        .stage-step.active {
-            background: var(--emerald);
-            color: #FFFFFF;
-        }
-        .metric-card {
-            background: #F8FAFC;
-            border: 1px solid #CBD5E1;
-            border-top: 4px solid var(--royal-blue);
-            border-radius: 12px;
-            padding: 14px;
-            text-align: center;
-        }
-        .metric-val { font-size: 22px; font-weight: 900; color: var(--obsidian); }
-        .metric-lbl { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
-        .status-msg {
-            margin-top: 14px;
-            padding: 12px 16px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: 700;
-            display: none;
-        }
-        .status-msg.ok { background: #D1FAE5; color: #065F46; border-left: 4px solid var(--emerald); }
-        .status-msg.err { background: #FFE4E6; color: #BE123C; border-left: 4px solid var(--crimson); }
-        .hidden { display: none; }
-        footer {
-            background: linear-gradient(90deg, #0F172A 0%, #1E3A8A 50%, #9F1239 100%);
-            color: #FFFFFF;
-            text-align: center;
-            padding: 24px 20px;
-            margin-top: 40px;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-            border-top: 4px solid var(--camel);
-        }
-        footer span { color: #FDE68A; }
-    </style>
-</head>
-<body>
+var STRIPE_PUB_KEY = window.FSS_STRIPE_KEY || "";
+var stripe = null;
+if (typeof Stripe !== "undefined" && STRIPE_PUB_KEY && STRIPE_PUB_KEY.indexOf("replace") === -1) {
+    stripe = Stripe(STRIPE_PUB_KEY);
+}
+var elements = null;
+var currentClientSecret = null;
+var chatHistory = [];
+var activeMissionJobId = null;
+var USD = String.fromCharCode(36);
 
-<div class="heritage-stripe"></div>
-<div class="navbar">
-    <h1 class="brand">Skip-Line By FSS</h1>
-    <div class="brand-sub">Bespoke On-Demand Queue Concierge</div>
-</div>
+function switchTab(tab) {
+    var allTabs = ["home", "client", "track", "sitter", "admin", "about"];
+    for (var i = 0; i < allTabs.length; i++) {
+        var t = allTabs[i];
+        var panel = document.getElementById("panel-" + t);
+        var btn = document.getElementById("tab-" + t);
+        if (panel) panel.classList.toggle("hidden", t !== tab);
+        if (btn) btn.classList.toggle("active", t === tab);
+    }
+    if (tab === "client") drawMap();
+    if (tab === "sitter") loadJobs();
+    if (tab === "track" && document.getElementById("track-id-input").value) refreshTracker();
+}
 
-<div class="container">
-    <div class="tabs">
-        <button type="button" id="tab-client" class="tab-btn active" onclick="switchTab('client')">Reserve Queue</button>
-        <button type="button" id="tab-track" class="tab-btn" onclick="switchTab('track')">Live Order &amp; GPS</button>
-        <button type="button" id="tab-sitter" class="tab-btn" onclick="switchTab('sitter')">Sitter Jobs &amp; Payouts</button>
-        <button type="button" id="tab-admin" class="tab-btn" onclick="switchTab('admin')">Founder Admin</button>
-        <button type="button" id="tab-about" class="tab-btn" onclick="switchTab('about')">About Us</button>
-    </div>
+function showStatus(elId, msg, isOk) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    el.textContent = msg;
+    el.className = "status-msg " + (isOk ? "ok" : "err");
+    el.style.display = "block";
+}
 
-    <div id="panel-client">
-        <div class="ai-box">
-            <label style="color: var(--crimson);">FSS Live AI Concierge &bull; Instant Wait, Rate &amp; App Guide</label>
-            <div class="ai-chips">
-                <button type="button" class="ai-chip" onclick="quickAsk('How does Skip-Line By FSS work?')">How it works</button>
-                <button type="button" class="ai-chip" onclick="quickAsk('How much for a 2 hour line?')">How much for 2 hrs?</button>
-                <button type="button" class="ai-chip" onclick="quickAsk('How much should I tip?')">Tipping guide</button>
-                <button type="button" class="ai-chip" onclick="quickAsk('How does the 4-digit Handoff PIN and GPS work?')">Handoff PIN &amp; GPS</button>
-                <button type="button" class="ai-chip" onclick="quickAsk('How do auto-refunds work?')">Refund policy</button>
-                <button type="button" class="ai-chip" onclick="quickAsk('How do sitters earn money and get paid?')">Sitter payouts</button>
-            </div>
-            <div class="ai-row">
-                <input type="text" id="ai-input" placeholder="Ask about pricing, tipping, GPS, Handoff PINs, or founder Fateh Singh Sandhu..." onkeydown="if(event.key==='Enter'){event.preventDefault();askFSS();}">
-                <button type="button" id="ask-btn" class="action-btn btn-blue" style="width: auto; white-space: nowrap; padding: 12px 18px;" onclick="askFSS()">Ask FSS</button>
-            </div>
-            <div id="ai-chat-log" class="ai-chat-log"></div>
-        </div>
+function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, function(m) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m];
+    });
+}
 
-        <div class="card">
-            <h3>Reserve a Private Queue Representative</h3>
-            <form id="booking-form" onsubmit="handleBooking(event)">
-                <div class="grid-2">
-                    <div>
-                        <label>Client Full Name</label>
-                        <input type="text" id="client-name" placeholder="e.g., Jordan Vance" required>
-                    </div>
-                    <div>
-                        <label>Mobile Number</label>
-                        <input type="tel" id="client-phone" placeholder="e.g., (313) 555-0192" required>
-                    </div>
-                </div>
+function calcTotal() {
+    var rate = Math.max(20, parseFloat(document.getElementById("rate-input").value) || 0);
+    var hours = Math.max(0.5, parseFloat(document.getElementById("hours-input").value) || 0);
+    var tip = Math.max(0, parseFloat(document.getElementById("tip-input").value) || 0);
+    var subtotal = rate * hours;
+    var fee = subtotal * 0.20;
+    var total = subtotal + tip;
+    document.getElementById("subtotal-display").textContent = USD + subtotal.toFixed(2);
+    document.getElementById("tip-display").textContent = USD + tip.toFixed(2);
+    document.getElementById("fee-display").textContent = USD + fee.toFixed(2);
+    document.getElementById("total-display").textContent = USD + total.toFixed(2);
+}
 
-                <label>Attire &amp; Appearance (For Discreet Handoff)</label>
-                <input type="text" id="appearance" placeholder="e.g., Camel trench coat, royal blue sneakers, leather tote" required>
+function quickAsk(text) {
+    document.getElementById("ai-input").value = text;
+    askFSS();
+}
 
-                <div class="grid-2">
-                    <div>
-                        <label>Establishment or Venue</label>
-                        <input type="text" id="venue-name" placeholder="e.g., Somerset Collection" required>
-                    </div>
-                    <div>
-                        <label>Exact Entrance / Queue Point</label>
-                        <input type="text" id="location-details" placeholder="e.g., North valet entrance, main door" required>
-                    </div>
-                </div>
+async function askFSS() {
+    var input = document.getElementById("ai-input");
+    var msg = input.value.trim();
+    if (!msg) return;
+    var log = document.getElementById("ai-chat-log");
+    log.style.display = "flex";
+    log.innerHTML += '<div class="ai-msg-user">' + escapeHtml(msg) + '</div>';
+    input.value = "";
+    log.scrollTop = log.scrollHeight;
+    try {
+        var res = await fetch("/api/fss-chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: msg, history: chatHistory })
+        });
+        var data = await res.json();
+        var reply = data.reply || "How can I assist with your queue today?";
+        chatHistory.push({ role: "user", content: msg }, { role: "assistant", content: reply });
+        log.innerHTML += '<div class="ai-msg-bot">' + escapeHtml(reply) + '</div>';
+        log.scrollTop = log.scrollHeight;
+    } catch (err) {
+        log.innerHTML += '<div class="ai-msg-bot">Connection issue. Please try again.</div>';
+    }
+}
 
-                <div class="grid-3">
-                    <div>
-                        <label>Hourly Rate ($/hr)</label>
-                        <input type="number" id="rate-input" step="1" min="20" value="40" oninput="calcTotal()" required>
-                    </div>
-                    <div>
-                        <label>Duration (Hrs)</label>
-                        <input type="number" id="hours-input" step="0.5" min="0.5" value="1.5" oninput="calcTotal()" required>
-                    </div>
-                    <div>
-                        <label>Concierge Tip ($)</label>
-                        <input type="number" id="tip-input" step="1" min="0" value="10" oninput="calcTotal()" required>
-                    </div>
-                </div>
+var mapLat = 42.6584;
+var mapLng = -83.1499;
+var mapZoom = 14;
+var mapLabel = "Rochester Hills, MI";
+var tileCache = {};
 
-                <div class="ledger-box">
-                    <div class="ledger-row">
-                        <span>Queue Service Subtotal:</span>
-                        <span id="subtotal-display">$60.00</span>
-                    </div>
-                    <div class="ledger-row">
-                        <span>Concierge Tip (100% to Sitter):</span>
-                        <span id="tip-display">$10.00</span>
-                    </div>
-                    <div class="ledger-row">
-                        <span>FSS Platform Fee (20% of Service):</span>
-                        <span id="fee-display" style="color: var(--crimson);">$12.00</span>
-                    </div>
-                    <div class="ledger-row total">
-                        <span>Total Authorization:</span>
-                        <span id="total-display">$70.00</span>
-                    </div>
-                </div>
+function latLngToTile(lat, lng, zoom) {
+    var n = Math.pow(2, zoom);
+    var x = ((lng + 180) / 360) * n;
+    var latRad = (lat * Math.PI) / 180;
+    var y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+    return { x: x, y: y };
+}
 
-                <label>Preferred Digital Wallet / Payment</label>
-                <div class="pay-grid">
-                    <div class="pay-option">
-                        <input type="radio" id="pay-apple" name="payment_method" value="Apple Pay" checked>
-                        <label for="pay-apple">Apple Pay</label>
-                    </div>
-                    <div class="pay-option">
-                        <input type="radio" id="pay-google" name="payment_method" value="Google Pay">
-                        <label for="pay-google">Google Pay</label>
-                    </div>
-                    <div class="pay-option">
-                        <input type="radio" id="pay-cashapp" name="payment_method" value="Cash App">
-                        <label for="pay-cashapp">Cash App</label>
-                    </div>
-                    <div class="pay-option">
-                        <input type="radio" id="pay-venmo" name="payment_method" value="Venmo">
-                        <label for="pay-venmo">Venmo</label>
-                    </div>
-                </div>
+function tileToLatLng(x, y, zoom) {
+    var n = Math.pow(2, zoom);
+    var lng = (x / n) * 360 - 180;
+    var latRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n)));
+    var lat = (latRad * 180) / Math.PI;
+    return { lat: lat, lng: lng };
+}
 
-                <label>Search Any Place Worldwide or Click Map to Drop Pin</label>
-                <div class="gmap-presets">
-                    <button type="button" class="preset-btn" onclick="jumpToPlace('Rochester Hills, MI', 42.6584, -83.1499, 14)">Rochester Hills</button>
-                    <button type="button" class="preset-btn" onclick="jumpToPlace('Downtown Detroit, MI', 42.3314, -83.0458, 15)">Detroit</button>
-                    <button type="button" class="preset-btn" onclick="jumpToPlace('Birmingham, MI', 42.5467, -83.2113, 15)">Birmingham</button>
-                    <button type="button" class="preset-btn" onclick="jumpToPlace('Somerset Collection, Troy', 42.5612, -83.1856, 16)">Somerset Troy</button>
-                    <button type="button" class="preset-btn" onclick="jumpToPlace('Times Square, NYC', 40.7580, -73.9855, 16)">Times Square</button>
-                    <button type="button" class="preset-btn" onclick="jumpToPlace('London, UK', 51.5074, -0.1278, 14)">London</button>
-                </div>
+function drawMap() {
+    var canvas = document.getElementById("gmap-canvas");
+    if (!canvas) return;
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width;
+    var h = canvas.height;
+    var tileSize = 256;
+    ctx.fillStyle = "#E8EAED";
+    ctx.fillRect(0, 0, w, h);
 
-                <div class="gmap-wrapper">
-                    <div class="gmap-search-wrap">
-                        <div class="gmap-search-bar">
-                            <input type="text" id="map-search-input" placeholder="Search any store, restaurant, or address worldwide..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchGlobalPlaces();}">
-                            <button type="button" onclick="searchGlobalPlaces()">Search</button>
-                        </div>
-                        <div id="gmap-results" class="gmap-results"></div>
-                    </div>
+    var centerTile = latLngToTile(mapLat, mapLng, mapZoom);
+    var centerPxX = centerTile.x * tileSize;
+    var centerPxY = centerTile.y * tileSize;
+    var startTileX = Math.floor((centerPxX - w / 2) / tileSize);
+    var endTileX = Math.floor((centerPxX + w / 2) / tileSize);
+    var startTileY = Math.floor((centerPxY - h / 2) / tileSize);
+    var endTileY = Math.floor((centerPxY + h / 2) / tileSize);
+    var maxTile = Math.pow(2, mapZoom);
 
-                    <button type="button" class="gmap-gps-btn" title="Center on My GPS" onclick="useMyLocation()">&#9678;</button>
-                    <div class="gmap-zoom-controls">
-                        <button type="button" class="gmap-zoom-btn" onclick="changeZoom(1)">+</button>
-                        <button type="button" class="gmap-zoom-btn" onclick="changeZoom(-1)">&minus;</button>
-                    </div>
+    for (var tx = startTileX; tx <= endTileX; tx++) {
+        for (var ty = startTileY; ty <= endTileY; ty++) {
+            if (ty < 0 || ty >= maxTile) continue;
+            var wrappedX = ((tx % maxTile) + maxTile) % maxTile;
+            var key = mapZoom + "/" + wrappedX + "/" + ty;
+            var drawX = Math.round(w / 2 + (tx * tileSize - centerPxX));
+            var drawY = Math.round(h / 2 + (ty * tileSize - centerPxY));
+            var cached = tileCache[key];
+            if (cached && cached.complete && cached.naturalWidth > 0) {
+                ctx.drawImage(cached, drawX, drawY, tileSize, tileSize);
+            } else {
+                ctx.strokeStyle = "#CBD5E1";
+                ctx.strokeRect(drawX, drawY, tileSize, tileSize);
+                if (!cached) {
+                    var img = new Image();
+                    img.crossOrigin = "anonymous";
+                    img.onload = function() { drawMap(); };
+                    img.src = "https://openstreetmap.org" + mapZoom + "/" + wrappedX + "/" + ty + ".png";
+                    tileCache[key] = img;
+                }
+            }
+        }
+    }
 
-                    <canvas id="gmap-canvas" width="780" height="350"></canvas>
-                </div>
+    var cx = w / 2;
+    var cy = h / 2;
+    ctx.fillStyle = "rgba(225, 29, 72, 0.22)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#E11D48";
+    ctx.beginPath();
+    ctx.arc(cx, cy - 12, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.stroke();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.arc(cx, cy - 12, 4.5, 0, Math.PI * 2);
+    ctx.fill();
 
-                <input type="hidden" id="lat-input" value="42.6584">
-                <input type="hidden" id="lng-input" value="-83.1499">
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.fillRect(10, h - 36, Math.min(w - 20, 470), 26);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("PIN: " + mapLabel + " (" + mapLat.toFixed(4) + ", " + mapLng.toFixed(4) + ")", 18, h - 19);
+}
 
-                <div id="stripe-payment-element"></div>
+function jumpToPlace(name, lat, lng, zoom) {
+    mapLabel = name;
+    mapLat = lat;
+    mapLng = lng;
+    mapZoom = zoom || 15;
+    document.getElementById("lat-input").value = lat.toFixed(6);
+    document.getElementById("lng-input").value = lng.toFixed(6);
+    if (!document.getElementById("venue-name").value) {
+        document.getElementById("venue-name").value = name.split(",")[0];
+    }
+    drawMap();
+}
 
-                <button type="submit" id="submit-btn" class="action-btn btn-blue">Proceed to Express Checkout</button>
-                <div id="booking-status" class="status-msg"></div>
-            </form>
-        </div>
-    </div>
+function changeZoom(delta) {
+    mapZoom = Math.min(18, Math.max(4, mapZoom + delta));
+    drawMap();
+}
 
-    <div id="panel-track" class="hidden">
-        <div class="card">
-            <h3>Live Reservation Tracker &amp; Handoff PIN</h3>
-            <div class="grid-3">
-                <div>
-                    <label>Booking ID (#)</label>
-                    <input type="number" id="track-id-input" placeholder="e.g., 12">
-                </div>
-                <div>
-                    <label>4-Digit Handoff PIN</label>
-                    <input type="text" id="track-pin-input" maxlength="4" placeholder="e.g., 4829">
-                </div>
-                <div style="display:flex; align-items:flex-end; padding-bottom:16px;">
-                    <button type="button" class="action-btn btn-blue" onclick="refreshTracker()">Track Live Status</button>
-                </div>
-            </div>
+function useMyLocation() {
+    if (!navigator.geolocation) return alert("GPS not supported in this browser.");
+    navigator.geolocation.getCurrentPosition(function(pos) {
+        jumpToPlace("My Live GPS Location", pos.coords.latitude, pos.coords.longitude, 16);
+    }, function() {
+        alert("Please allow location permissions to center on your GPS.");
+    });
+}
 
-            <div id="tracker-active-box" class="hidden">
-                <div class="pin-banner">
-                    <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#CBD5E1;">Your Private 4-Digit Handoff PIN</div>
-                    <div class="pin-code" id="display-handoff-pin">----</div>
-                    <div style="font-size:12px; color:#94A3B8;">Show this PIN to your FSS representative when swapping spots in line.</div>
-                </div>
+async function searchGlobalPlaces() {
+    var q = document.getElementById("map-search-input").value.trim();
+    var box = document.getElementById("gmap-results");
+    if (!q) return;
+    box.style.display = "block";
+    box.innerHTML = '<div class="gmap-result-item">Searching worldwide...</div>';
+    var url = "https://openstreetmap.org" + encodeURIComponent(q);
+    try {
+        var res = await fetch(url);
+        var places = await res.json();
+        if (!places.length) {
+            box.innerHTML = '<div class="gmap-result-item">No results found.</div>';
+            return;
+        }
+        box.innerHTML = places.map(function(p) {
+            var safeName = escapeHtml(p.display_name).replace(/'/g, "");
+            return '<div class="gmap-result-item" onclick="selectPlace(\'' + safeName + '\', ' + p.lat + ', ' + p.lon + ')">' +
+                escapeHtml(p.display_name) + '</div>';
+        }).join("");
+    } catch (e) {
+        box.innerHTML = '<div class="gmap-result-item">Search error. Try again.</div>';
+    }
+}
 
-                <div class="stage-steps">
-                    <div class="stage-step" id="step-waiting">Matching Sitter</div>
-                    <div class="stage-step" id="step-enroute">Sitter En Route</div>
-                    <div class="stage-step" id="step-inline">Holding Line</div>
-                    <div class="stage-step" id="step-nearfront">Near Front / Swap!</div>
-                </div>
+function selectPlace(name, lat, lng) {
+    document.getElementById("gmap-results").style.display = "none";
+    jumpToPlace(name.slice(0, 48), parseFloat(lat), parseFloat(lng), 16);
+}
 
-                <div class="ledger-box" id="tracker-details-box"></div>
+async function handleBooking(e) {
+    e.preventDefault();
+    var btn = document.getElementById("submit-btn");
+    btn.disabled = true;
+    var payRadio = document.querySelector("input[name='payment_method']:checked");
+    var payload = {
+        clientName: document.getElementById("client-name").value.trim(),
+        clientPhone: document.getElementById("client-phone").value.trim(),
+        appearance: document.getElementById("appearance").value.trim(),
+        venue: document.getElementById("venue-name").value.trim(),
+        locationDetails: document.getElementById("location-details").value.trim(),
+        hourlyRate: parseFloat(document.getElementById("rate-input").value),
+        hours: parseFloat(document.getElementById("hours-input").value),
+        tip: parseFloat(document.getElementById("tip-input").value) || 0,
+        paymentMethod: payRadio ? payRadio.value : "Apple Pay",
+        coords: document.getElementById("lat-input").value + ", " + document.getElementById("lng-input").value
+    };
+    try {
+        if (stripe && !currentClientSecret) {
+            btn.textContent = "Initializing Secure Checkout...";
+            var piRes = await fetch("/api/create-payment-intent", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            var piData = await piRes.json();
+            if (!piRes.ok) throw new Error(piData.error || "Payment initialization failed.");
+            currentClientSecret = piData.clientSecret;
+            var payBox = document.getElementById("stripe-payment-element");
+            payBox.style.display = "block";
+            elements = stripe.elements({ clientSecret: currentClientSecret });
+            elements.create("payment").mount("#stripe-payment-element");
+            btn.textContent = "Confirm & Authorize Payment";
+            btn.disabled = false;
+            showStatus("booking-status", "Complete your payment details above, then click Confirm & Authorize Payment.", true);
+            return;
+        }
+        if (stripe && elements) {
+            btn.textContent = "Processing Payment...";
+            var result = await stripe.confirmPayment({ elements: elements, redirect: "if_required" });
+            if (result.error) throw new Error(result.error.message);
+            if (result.paymentIntent) payload.paymentIntentId = result.paymentIntent.id;
+        }
+        btn.textContent = "Dispatching Queue Representative...";
+        var saveRes = await fetch("/api/bookings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        var saveData = await saveRes.json();
+        if (!saveRes.ok) throw new Error(saveData.error || "Failed to save booking.");
+        localStorage.setItem("fss_last_booking_id", saveData.id);
+        localStorage.setItem("fss_last_pin", saveData.handoffPin);
+        document.getElementById("track-id-input").value = saveData.id;
+        document.getElementById("track-pin-input").value = saveData.handoffPin;
+        currentClientSecret = null;
+        elements = null;
+        document.getElementById("stripe-payment-element").style.display = "none";
+        showStatus("booking-status", "Confirmed! Booking #" + saveData.id + " | Handoff PIN: " + saveData.handoffPin + ". Opening Live Tracker...", true);
+        setTimeout(function() { switchTab("track"); }, 1400);
+    } catch (err) {
+        showStatus("booking-status", err.message, false);
+    } finally {
+        btn.disabled = false;
+        if (!currentClientSecret) btn.textContent = "Proceed to Express Checkout";
+    }
+}
 
-                <div class="grid-2">
-                    <button type="button" class="action-btn btn-emerald" onclick="refreshTracker()">Refresh Sitter GPS</button>
-                    <button type="button" class="action-btn btn-crimson" onclick="cancelAndRefund()">Cancel &amp; Auto-Refund</button>
-                </div>
-            </div>
-            <div id="tracker-status" class="status-msg"></div>
-        </div>
-    </div>
+async function refreshTracker() {
+    var id = document.getElementById("track-id-input").value.trim();
+    var pin = document.getElementById("track-pin-input").value.trim();
+    if (!id || !pin) return showStatus("tracker-status", "Enter both Booking ID and your 4-digit Handoff PIN.", false);
+    try {
+        var res = await fetch("/api/bookings/" + id + "/track?pin=" + encodeURIComponent(pin));
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to load reservation.");
+        var b = data.booking;
+        document.getElementById("tracker-active-box").classList.remove("hidden");
+        document.getElementById("display-handoff-pin").textContent = b.handoff_pin;
+        var stageMap = { "waiting_for_sitter": 1, "en_route": 2, "in_line": 3, "near_front": 4, "completed": 4 };
+        var currentStep = stageMap[b.queue_stage] || 0;
+        var stepIds = ["step-waiting", "step-enroute", "step-inline", "step-nearfront"];
+        for (var i = 0; i < stepIds.length; i++) {
+            document.getElementById(stepIds[i]).classList.toggle("active", i + 1 <= currentStep);
+        }
+        document.getElementById("tracker-details-box").innerHTML =
+            '<div class="ledger-row"><span>Venue:</span><span>' + escapeHtml(b.venue) + '</span></div>' +
+            '<div class="ledger-row"><span>Status:</span><span style="text-transform:uppercase; color:var(--royal-blue);">' + escapeHtml(b.status) + '</span></div>' +
+            '<div class="ledger-row"><span>Assigned Representative:</span><span>' + escapeHtml(b.sitter_name || "Matching nearby FSS rep...") + '</span></div>' +
+            '<div class="ledger-row"><span>Live Sitter GPS:</span><span>' + escapeHtml(b.sitter_coords || "Waiting for sitter GPS broadcast") + '</span></div>' +
+            '<div class="ledger-row total"><span>Total Paid:</span><span>' + USD + Number(b.total_paid).toFixed(2) + '</span></div>';
+        document.getElementById("tracker-status").style.display = "none";
+    } catch (err) {
+        showStatus("tracker-status", err.message, false);
+    }
+}
 
-    <div id="panel-sitter" class="hidden">
-        <div id="sitter-mission-box" class="card hidden" style="border-top-color: var(--emerald);">
-            <h3>Active Sitter Mission &bull; Live GPS Broadcast</h3>
-            <div id="mission-info" class="ledger-box"></div>
-            <div class="grid-3" style="margin-bottom: 14px;">
-                <button type="button" class="action-btn btn-blue" onclick="pushSitterUpdate('en_route')">Share GPS: En Route</button>
-                <button type="button" class="action-btn btn-dark" onclick="pushSitterUpdate('in_line')">Arrived &amp; In Line</button>
-                <button type="button" class="action-btn btn-emerald" onclick="pushSitterUpdate('near_front')">Alert Client: Near Front!</button>
-            </div>
-            <div class="grid-2">
-                <div>
-                    <label>Client's 4-Digit Handoff PIN (To Complete &amp; Release Payout)</label>
-                    <input type="text" id="mission-pin-input" maxlength="4" placeholder="Ask client for 4-digit PIN">
-                </div>
-                <div style="display:flex; align-items:flex-end; padding-bottom:16px;">
-                    <button type="button" class="action-btn btn-emerald" onclick="pushSitterUpdate('completed')">Verify PIN &amp; Complete Job</button>
-                </div>
-            </div>
-            <div id="mission-status" class="status-msg"></div>
-        </div>
+async function cancelAndRefund() {
+    var id = document.getElementById("track-id-input").value.trim();
+    var pin = document.getElementById("track-pin-input").value.trim();
+    if (!confirm("Cancel this reservation and issue a full automatic refund?")) return;
+    try {
+        var res = await fetch("/api/bookings/" + id + "/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pin: pin })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Refund failed.");
+        showStatus("tracker-status", "Reservation #" + id + " cancelled. Refund ID: " + (data.refundId || "Processed"), true);
+        refreshTracker();
+    } catch (err) {
+        showStatus("tracker-status", err.message, false);
+    }
+}
 
-        <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                <h3 style="margin:0; border:none; padding:0;">Live P2P Queue Jobs Board</h3>
-                <button type="button" class="preset-btn" onclick="loadJobs()">Refresh Jobs</button>
-            </div>
-            <div class="grid-3" style="margin-bottom: 10px;">
-                <div>
-                    <label>Your Sitter Name</label>
-                    <input type="text" id="sitter-name-input" placeholder="e.g., Alex M.">
-                </div>
-                <div>
-                    <label>Partner Invite Code</label>
-                    <input type="password" id="sitter-code-input" placeholder="FSS2026">
-                </div>
-                <div>
-                    <label>Stripe Express ID (Optional)</label>
-                    <input type="text" id="sitter-acct-input" placeholder="acct_...">
-                </div>
-            </div>
-            <div id="jobs-list"><p style="color: var(--muted); font-size: 13px;">Loading open P2P requests from cloud...</p></div>
-        </div>
-
-        <div class="card" style="border-top-color: var(--crimson);">
-            <h3>Concierge Partner Onboarding (80% Payout + 100% Tips)</h3>
-            <p style="font-size: 14px; color: var(--muted); margin-bottom: 16px;">
-                Connect your bank account or debit card via <strong>Stripe Express</strong> to receive instant automatic payouts (80% of every hourly booking plus 100% of client tips).
-            </p>
-            <label>Partner Invite Code</label>
-            <input type="password" id="invite-code-input" placeholder="Enter FSS Partner Code (Default: FSS2026)">
-            <button type="button" class="action-btn btn-emerald" onclick="startOnboarding()">Connect Payout Account with Stripe</button>
-            <div id="onboard-status" class="status-msg"></div>
-        </div>
-    </div>
-
-    <div id="panel-admin" class="hidden">
-        <div class="card" style="border-top-color: var(--obsidian);">
-            <h3>Founder Admin Revenue &amp; Dispatch Panel</h3>
-            <div class="grid-2">
-                <div>
-                    <label>Founder Admin Access Code</label>
-                    <input type="password" id="admin-code-input" placeholder="Enter ADMIN_ACCESS_CODE (Default: FSSADMIN2026)">
-                </div>
-                <div style="display:flex; align-items:flex-end; padding-bottom:16px;">
-                    <button type="button" class="action-btn btn-dark" onclick="loadAdminPanel()">Unlock Revenue Dashboard</button>
-                </div>
-            </div>
-            <div id="admin-status" class="status-msg"></div>
-
-            <div id="admin-dashboard-content" class="hidden">
-                <div class="grid-4" style="margin: 18px 0;">
-                    <div class="metric-card">
-                        <div class="metric-val" id="adm-gross">$0.00</div>
-                        <div class="metric-lbl">Gross Volume</div>
-                    </div>
-                    <div class="metric-card" style="border-top-color: var(--emerald);">
-                        <div class="metric-val" style="color:var(--emerald);" id="adm-rev">$0.00</div>
-                        <div class="metric-lbl">FSS 20% Revenue</div>
-                    </div>
-                    <div class="metric-card" style="border-top-color: var(--camel);">
-                        <div class="metric-val" id="adm-sitters">$0.00</div>
-                        <div class="metric-lbl">Sitter Payouts</div>
-                    </div>
-                    <div class="metric-card" style="border-top-color: var(--crimson);">
-                        <div class="metric-val" id="adm-count">0</div>
-                        <div class="metric-lbl">Active / Completed</div>
-                    </div>
-                </div>
-                <div id="admin-bookings-list"></div>
-            </div>
-        </div>
-    </div>
-
-    <div id="panel-about" class="hidden">
-        <div class="card">
-            <h3>About Skip-Line By FSS</h3>
-            <p style="font-size: 15px; color: var(--obsidian); margin-bottom: 14px;">
-                <strong>Skip-Line By FSS</strong> is a luxury on-demand peer-to-peer queue concierge founded in <strong>2026</strong> in Metro Detroit by <strong>Fateh Singh Sandhu</strong>.
-            </p>
-            <p style="font-size: 14px; color: var(--muted); margin-bottom: 22px;">
-                Built to turn waiting into an effortless, on-demand service across Metro Detroit (Rochester Hills, Somerset Collection, Birmingham, Royal Oak, Downtown Detroit) and major cities worldwide—featuring live GPS handoffs, 4-digit security PINs, AI rate guidance, and instant Stripe Express payouts.
-            </p>
-            <button type="button" class="action-btn btn-blue" onclick="switchTab('client')">Reserve Your FSS Representative Now</button>
-        </div>
-    </div>
-</div>
-
-<footer>
-    &copy; 2026 <span>Skip-Line By FSS</span> &bull; Founded by <span>Fateh Singh Sandhu</span> &bull; All Rights Reserved
-</footer>
-
-<script>window.FSS_STRIPE_KEY = "{{ stripe_pub_key }}";</script>
-<script src="/static/app.js"></script>
-</body>
-</html>
+async function loadJobs() {
+    var container = document.getElementById("jobs-list");
+    try {
+        var res = await fetch("/api/bookings");
+        var data = await res.json();
+        var bookings = data.bookings || [];
+        if (!bookings.length) {
+            container
